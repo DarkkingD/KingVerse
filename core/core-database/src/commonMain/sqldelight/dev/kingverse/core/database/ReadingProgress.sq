@@ -1,0 +1,14 @@
+-- Schéma : 07_Database.md §3.4
+CREATE TABLE reading_progress (
+    chapter_id TEXT NOT NULL PRIMARY KEY REFERENCES manga_chapter(id) ON DELETE CASCADE,
+    page_index INTEGER NOT NULL,
+    scroll_offset_ratio REAL,
+    updated_at INTEGER NOT NULL
+);
+
+upsert:
+INSERT OR REPLACE INTO reading_progress(chapter_id, page_index, scroll_offset_ratio, updated_at)
+VALUES (?, ?, ?, ?);
+
+selectByChapter:
+SELECT * FROM reading_progress WHERE chapter_id = ?;

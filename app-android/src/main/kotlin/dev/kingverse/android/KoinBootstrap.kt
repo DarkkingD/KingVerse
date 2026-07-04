@@ -1,0 +1,67 @@
+package dev.kingverse.android
+
+import android.content.Context
+import android.util.Log
+import dev.kingverse.core.common.initKoin
+import dev.kingverse.core.database.AndroidContextHolder
+import dev.kingverse.core.database.DatabaseDriverFactory
+import dev.kingverse.core.database.KingVerseDatabase
+import dev.kingverse.data.download.downloadDataModule
+import dev.kingverse.data.extension.extensionDataModule
+import dev.kingverse.data.library.libraryDataModule
+import dev.kingverse.data.reader.readerDataModule
+import dev.kingverse.feature.downloads.downloadsFeatureModule
+import dev.kingverse.feature.extensions.extensionsFeatureModule
+import dev.kingverse.feature.library.libraryFeatureModule
+import dev.kingverse.feature.reader.readerFeatureModule
+import org.koin.core.context.GlobalContext
+import org.koin.dsl.module
+
+private const val TAG = "KoinBootstrap"
+
+/**
+ * Point d'initialisation Koin unique et idempotent, appelé à la fois par
+ * [KingVerseApplication.onCreate] (chemin normal) et par [MainActivity.onCreate]
+ * (filet de sécurité).
+ *
+ * Contexte : un crash au tout premier lancement (`IllegalStateException:
+ * KoinApplication has not been started`, voir le README) a montré que
+ * `android:name=".KingVerseApplication"` avait disparu du manifeste sans que
+ * personne ne s'en aperçoive avant l'exécution réelle sur appareil — la
+ * compilation ne détecte jamais ce genre d'erreur. Plutôt que de dépendre d'un
+ * seul point d'entrée fragile, [MainActivity] vérifie désormais elle-même que
+ * Koin est démarré avant d'afficher le moindre écran, et le démarre sinon.
+ */
+internal fun ensureKoinStarted(context: Context) {
+    if (GlobalContext.getOrNull() != null) {
+        return // déjà démarré (chemin normal : Application.onCreate() a fait son travail)
+    }
+
+    Log.w(
+        TAG,
+        "Koin n'était pas démarré à ce stade — probablement Application.onCreate() " +
+            "qui n'a pas tourné (vérifier android:name dans AndroidManifest.xml). " +
+            "Démarrage de secours depuis MainActivity.",
+    )
+
+    AndroidContextHolder.applicationContext = context.applicationContext
+
+    val androidPlatformModule = module {
+        single { DatabaseDriverFactory() }
+        single { KingVerseDatabase(get<DatabaseDriverFactory>().createDriver()) }
+    }
+
+    initKoin(
+        platformModules = listOf(androidPlatformModule),
+        featureModules = listOf(
+            libraryDataModule,
+            libraryFeatureModule,
+            readerDataModule,
+            readerFeatureModule,
+            extensionDataModule,
+            extensionsFeatureModule,
+            downloadDataModule,
+            downloadsFeatureModule,
+        ),
+    )
+}

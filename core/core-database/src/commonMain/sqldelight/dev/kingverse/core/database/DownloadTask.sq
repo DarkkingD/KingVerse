@@ -1,0 +1,33 @@
+-- Schéma : 07_Database.md §3.7, complété avec manga_id/source_id (05_Downloads.md §2)
+-- pour éviter une jointure supplémentaire à chaque lecture de la file d'attente.
+CREATE TABLE download_task (
+    id TEXT NOT NULL PRIMARY KEY,
+    chapter_id TEXT NOT NULL REFERENCES manga_chapter(id) ON DELETE CASCADE,
+    manga_id TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    status TEXT NOT NULL,
+    priority INTEGER NOT NULL DEFAULT 0,
+    total_pages INTEGER NOT NULL DEFAULT 0,
+    downloaded_pages INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    last_error TEXT
+);
+
+observeQueue:
+SELECT * FROM download_task ORDER BY priority DESC, created_at ASC;
+
+insertOrReplace:
+INSERT OR REPLACE INTO download_task(id, chapter_id, manga_id, source_id, status, priority, total_pages, downloaded_pages, created_at, last_error)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateStatus:
+UPDATE download_task SET status = ?, last_error = ? WHERE id = ?;
+
+updateProgress:
+UPDATE download_task SET downloaded_pages = ? WHERE id = ?;
+
+deleteById:
+DELETE FROM download_task WHERE id = ?;
+
+selectAll:
+SELECT * FROM download_task;

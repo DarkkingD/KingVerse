@@ -1,0 +1,23 @@
+-- Schéma : 07_Database.md §3.3
+CREATE TABLE library_entry (
+    manga_id TEXT NOT NULL PRIMARY KEY REFERENCES manga(id) ON DELETE CASCADE,
+    added_at INTEGER NOT NULL,
+    notify_new_chapters INTEGER NOT NULL DEFAULT 1,
+    auto_download INTEGER NOT NULL DEFAULT 0
+);
+
+insertOrReplace:
+INSERT OR REPLACE INTO library_entry(manga_id, added_at, notify_new_chapters, auto_download)
+VALUES (?, ?, ?, ?);
+
+removeFromLibrary:
+DELETE FROM library_entry WHERE manga_id = ?;
+
+-- Requête réactive principale de l'écran Bibliothèque (07_Database.md §4).
+-- Exposée côté Kotlin sous forme de Flow<List<MangaWithLibraryInfo>> via les
+-- extensions coroutines de SQLDelight (asFlow().mapToList()).
+observeLibrary:
+SELECT manga.*, library_entry.added_at
+FROM manga
+JOIN library_entry ON manga.id = library_entry.manga_id
+ORDER BY library_entry.added_at DESC;

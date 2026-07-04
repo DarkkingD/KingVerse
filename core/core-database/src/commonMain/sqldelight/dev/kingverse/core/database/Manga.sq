@@ -1,0 +1,20 @@
+-- Schéma : 07_Database.md §3.1
+CREATE TABLE manga (
+    id TEXT NOT NULL PRIMARY KEY,
+    source_id TEXT NOT NULL,
+    remote_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    cover_url TEXT,
+    cover_local_path TEXT,
+    description TEXT,
+    status TEXT NOT NULL, -- ONGOING, COMPLETED, HIATUS, UNKNOWN
+    last_metadata_sync INTEGER NOT NULL,
+    UNIQUE(source_id, remote_id)
+);
+
+insertOrReplace:
+INSERT OR REPLACE INTO manga(id, source_id, remote_id, title, cover_url, cover_local_path, description, status, last_metadata_sync)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+selectById:
+SELECT * FROM manga WHERE id = ?;

@@ -1,0 +1,34 @@
+-- Schéma : 07_Database.md §3.6
+CREATE TABLE manga_tag (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE manga_tag_cross_ref (
+    manga_id TEXT NOT NULL REFERENCES manga(id) ON DELETE CASCADE,
+    tag_id TEXT NOT NULL REFERENCES manga_tag(id) ON DELETE CASCADE,
+    PRIMARY KEY (manga_id, tag_id)
+);
+
+observeAll:
+SELECT * FROM manga_tag ORDER BY name ASC;
+
+insertOrIgnore:
+INSERT OR IGNORE INTO manga_tag(id, name)
+VALUES (?, ?);
+
+selectByName:
+SELECT * FROM manga_tag WHERE name = ?;
+
+linkToManga:
+INSERT OR IGNORE INTO manga_tag_cross_ref(manga_id, tag_id)
+VALUES (?, ?);
+
+unlinkFromManga:
+DELETE FROM manga_tag_cross_ref WHERE manga_id = ? AND tag_id = ?;
+
+observeTagsForManga:
+SELECT manga_tag.* FROM manga_tag
+JOIN manga_tag_cross_ref ON manga_tag.id = manga_tag_cross_ref.tag_id
+WHERE manga_tag_cross_ref.manga_id = ?
+ORDER BY manga_tag.name ASC;

@@ -1,0 +1,16 @@
+package dev.kingverse.data.reader
+
+import dev.kingverse.domain.reader.PageLoader
+import dev.kingverse.domain.reader.ReaderRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import org.koin.core.qualifier.named
+import org.koin.dsl.module
+
+/** Module Koin de la couche data pour la feature Lecteur (02_Architecture.md §5). */
+val readerDataModule = module {
+    single<ReaderRepository> { ReaderRepositoryImpl(get(), get(), get()) }
+    single { FixtureChapterProvider() }
+    single { ReadingProgressLocalDataSource(get(), get(named("io"))) }
+    single<PageLoader> { InMemoryPageLoader(scope = CoroutineScope(SupervisorJob())) }
+}
