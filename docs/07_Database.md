@@ -130,11 +130,11 @@ CREATE TABLE source (
 );
 ```
 
-### 3.9 `reader_settings` (préférences de lecture)
+### 3.9 `reader_settings`
 ```sql
 CREATE TABLE reader_settings (
-    id TEXT NOT NULL PRIMARY KEY,
-    mode TEXT NOT NULL,
+    id TEXT NOT NULL PRIMARY KEY,           -- toujours 'default' tant qu'il n'existe
+    mode TEXT NOT NULL,                     -- pas de profils multiples (04_Reader.md §8)
     direction TEXT NOT NULL,
     fit_mode TEXT NOT NULL,
     double_page TEXT NOT NULL,
@@ -144,6 +144,9 @@ CREATE TABLE reader_settings (
     preload_behind INTEGER NOT NULL
 );
 ```
+Une ligne par défaut (`id = 'default'`) est insérée à la création de la table, aussi
+bien pour une nouvelle installation (`ReaderSettings.sq`) que pour une mise à jour
+(`migrations/1.sqm`) — `selectDefault` ne doit jamais retourner aucune ligne.
 
 ## 4. Requêtes Réactives Typiques
 
@@ -163,6 +166,14 @@ Exposée côté Kotlin sous forme de `Flow<List<MangaWithLibraryInfo>>`, consomm
 - Fichiers de migration `.sqm` numérotés séquentiellement, gérés nativement par SQLDelight
 - Règle stricte : aucune migration destructive sans étape de sauvegarde préalable des données utilisateur critiques (bibliothèque, progression de lecture)
 - Tests de migration automatisés : chaque version de schéma est testée en CI par application séquentielle de toutes les migrations depuis la v1 du schéma
+
+**Cas réel appliqué** : `migrations/1.sqm` (v1 → v2) ajoute la table `reader_settings`
+(§3.9), introduite après la sortie initiale de l'app. Sans ce fichier, toute
+installation existante conservait son schéma v1 et échouait avec `SQLiteException:
+no such table: reader_settings` au premier accès à l'écran Paramètres — corrigé en
+ajoutant le fichier de migration plutôt qu'en modifiant seulement le `.sq` (qui ne
+s'applique qu'aux nouvelles installations, jamais aux mises à niveau d'une base déjà
+créée).
 
 ## 6. Séparation Métadonnées vs Fichiers Binaires
 

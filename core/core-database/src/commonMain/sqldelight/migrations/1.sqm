@@ -1,0 +1,22 @@
+-- Migration v1 -> v2 : ajout de la table reader_settings (04_Reader.md §8),
+-- introduite après la sortie initiale de l'app. Sans ce fichier, toute installation
+-- existante (base déjà créée avant l'ajout de reader_settings) ne recevait jamais
+-- cette table -> SQLiteException "no such table: reader_settings" au premier accès
+-- à l'écran Paramètres.
+--
+-- Ne pas envelopper dans BEGIN/COMMIT : SQLDelight gère la transaction lui-même
+-- (Database.Schema.migrate()), certains drivers plantent sinon.
+CREATE TABLE reader_settings (
+    id TEXT NOT NULL PRIMARY KEY,
+    mode TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    fit_mode TEXT NOT NULL,
+    double_page TEXT NOT NULL,
+    webtoon_spacing_dp INTEGER NOT NULL,
+    color_filter TEXT NOT NULL,
+    preload_ahead INTEGER NOT NULL,
+    preload_behind INTEGER NOT NULL
+);
+
+INSERT OR IGNORE INTO reader_settings(id, mode, direction, fit_mode, double_page, webtoon_spacing_dp, color_filter, preload_ahead, preload_behind)
+VALUES ('default', 'PAGE', 'RTL', 'FIT_WIDTH', 'AUTO', 0, 'NONE', 2, 1);

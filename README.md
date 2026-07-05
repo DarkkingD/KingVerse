@@ -510,6 +510,37 @@ double) — détecté immédiatement par le contrôle #4 du script de vérificat
 (équilibrage des accolades, 39 `{` vs 40 `}`), corrigé avant livraison plutôt que
 découvert au moment de la compilation.
 
+## Correction critique #4 : `SQLiteException` — table `reader_settings` manquante après mise à jour
+
+Bug réel de versioning SQLDelight, distinct des précédents : ajouter une nouvelle
+table à un fichier `.sq` ne la crée que sur une **nouvelle installation** (schéma créé
+d'un bloc via `Schema.create()`). Sur un appareil ayant déjà une base existante d'une
+version antérieure de l'app, la table `reader_settings` n'était jamais créée —
+`SQLiteException: no such table: reader_settings` au premier accès à l'écran
+Paramètres.
+
+**Corrections** (vérifiées contre la documentation officielle SQLDelight 2.0.2, pas
+supposées) :
+1. **`core/core-database/src/commonMain/sqldelight/migrations/1.sqm`** — fichier de
+   migration v1→v2, dans le dossier `migrations/` **frère** du dossier de package
+   (convention officielle, pas imbriqué dedans). Contient exactement le même
+   `CREATE TABLE reader_settings` + la ligne par défaut. `AndroidSqliteDriver` applique
+   cette migration **automatiquement** dès qu'il détecte une base existante à une
+   version antérieure — aucun code supplémentaire nécessaire dans
+   `DatabaseDriverFactory.android.kt`.
+2. **`INSERT OR IGNORE`** ajouté à la fois dans `ReaderSettings.sq` (nouvelles
+   installations) et `1.sqm` (mises à jour), pour que `selectDefault` ne retourne
+   jamais aucune ligne.
+3. **`docs/07_Database.md`** mis à jour : nouvelle section §3.9 documentant
+   `reader_settings`, et §5 (Stratégie de Migration) référence désormais ce cas réel
+   comme exemple concret.
+
+**Precision technique notée en vérifiant le code existant** : ce bug ne concernait que
+**Android**. Le driver Desktop (`JdbcSqliteDriver.IN_MEMORY`) recrée une base fraîche
+en mémoire à chaque lancement — jamais de fichier persisté à faire migrer, donc jamais
+affecté par ce type de problème (au prix, déjà documenté séparément, de ne rien
+persister entre deux lancements sur Desktop).
+
 ## Ce qui n'est volontairement PAS implémenté ici
 
 - Toute implémentation concrète de source/extension (scraping d'un site nommé) :

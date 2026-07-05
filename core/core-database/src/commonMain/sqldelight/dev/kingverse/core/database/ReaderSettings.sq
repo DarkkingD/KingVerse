@@ -13,8 +13,11 @@ CREATE TABLE reader_settings (
     preload_behind INTEGER NOT NULL
 );
 
--- Ligne par défaut (Phase 2, feature-settings).
-INSERT OR IGNORE INTO reader_settings (id, mode, direction, fit_mode, double_page, webtoon_spacing_dp, color_filter, preload_ahead, preload_behind)
+-- Ligne par défaut pré-remplie dès la création de la table (nouvelle installation),
+-- pour que selectDefault ne retourne jamais aucune ligne (voir aussi 1.sqm pour le
+-- même effet lors d'une mise à jour d'une base existante). Valeurs alignées sur les
+-- défauts de ReadingSettings côté Kotlin (domain-reader).
+INSERT OR IGNORE INTO reader_settings(id, mode, direction, fit_mode, double_page, webtoon_spacing_dp, color_filter, preload_ahead, preload_behind)
 VALUES ('default', 'PAGE', 'RTL', 'FIT_WIDTH', 'AUTO', 0, 'NONE', 2, 1);
 
 selectDefault:
