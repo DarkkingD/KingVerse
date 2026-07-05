@@ -2,6 +2,7 @@ package dev.kingverse.data.reader
 
 import dev.kingverse.domain.reader.PageLoader
 import dev.kingverse.domain.reader.ReaderRepository
+import dev.kingverse.domain.reader.ReaderSettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import org.koin.core.qualifier.named
@@ -13,4 +14,6 @@ val readerDataModule = module {
     single { FixtureChapterProvider() }
     single { ReadingProgressLocalDataSource(get(), get(named("io"))) }
     single<PageLoader> { InMemoryPageLoader(scope = CoroutineScope(SupervisorJob())) }
+    single<ReaderSettingsRepository> { ReaderSettingsRepositoryImpl(get()) }
+    single { ReaderSettingsLocalDataSource(get(), get(named("io"))) }
 }

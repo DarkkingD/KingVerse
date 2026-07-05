@@ -484,6 +484,32 @@ Vérifié : `Icons.Filled.ArrowBack` fait partie de `material-icons-core`, inclu
 automatiquement avec `material3` — aucune dépendance supplémentaire nécessaire dans
 les 4 modules concernés (confirmé par recherche, pas supposé).
 
+## Écran Paramètres (`feature-settings`)
+
+Dernier module vide du monorepo comblé. `ReadingSettings` existait côté domaine
+depuis la Phase 1 (mode, sens, ajustement, double page, filtre couleur, préchargement)
+mais n'était jamais éditable : le lecteur utilisait toujours les valeurs par défaut
+codées en dur.
+
+- **Schéma** : nouvelle table `reader_settings` (une seule ligne `'default'`, pas
+  encore de profils multiples) — persistée dans la même base SQLDelight partagée
+  Android/Desktop (US-F2, `01_PRD.md` : *"mêmes réglages"* sur les deux plateformes).
+- **Domaine** : `ReaderSettingsRepository`, `ObserveReadingSettingsUseCase`,
+  `UpdateReadingSettingsUseCase` — ajoutés à `domain-reader` (`ReadingSettings` y vit
+  déjà).
+- **`ReaderViewModel` modifié** : observe désormais réactivement les paramètres
+  persistés au lieu d'un `ReadingSettings()` par défaut figé — un changement de mode
+  Page/Webtoon ou de sens de lecture depuis l'écran Paramètres s'applique
+  **immédiatement** à une lecture déjà en cours, sans redémarrer le chapitre.
+- **UI** : réglages par groupes de choix (`FilterChip`), accessible depuis la
+  Bibliothèque (bouton "Paramètres" sur Android, entrée de sidebar dédiée sur Desktop).
+
+**Incident détecté et corrigé pendant ce round** : une édition programmatique de
+`ReaderViewModel.kt` a accidentellement dupliqué toute la fin du fichier (90 lignes en
+double) — détecté immédiatement par le contrôle #4 du script de vérification
+(équilibrage des accolades, 39 `{` vs 40 `}`), corrigé avant livraison plutôt que
+découvert au moment de la compilation.
+
 ## Ce qui n'est volontairement PAS implémenté ici
 
 - Toute implémentation concrète de source/extension (scraping d'un site nommé) :

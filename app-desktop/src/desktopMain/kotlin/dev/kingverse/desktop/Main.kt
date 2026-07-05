@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.LibraryBooks
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -59,6 +60,8 @@ import dev.kingverse.domain.library.ObserveCollectionsUseCase
 import dev.kingverse.domain.library.ObserveMangaInCollectionUseCase
 import dev.kingverse.domain.library.RemoveFromLibraryUseCase
 import dev.kingverse.domain.reader.ComputePreloadWindowUseCase
+import dev.kingverse.domain.reader.ObserveReadingSettingsUseCase
+import dev.kingverse.domain.reader.UpdateReadingSettingsUseCase
 import dev.kingverse.domain.reader.GetChapterPagesUseCase
 import dev.kingverse.domain.reader.PageLoader
 import dev.kingverse.domain.reader.ReaderRepository
@@ -78,6 +81,9 @@ import dev.kingverse.feature.reader.ReaderEvent
 import dev.kingverse.feature.reader.ReaderScreen
 import dev.kingverse.feature.reader.ReaderViewModel
 import dev.kingverse.feature.reader.readerFeatureModule
+import dev.kingverse.feature.settings.SettingsScreen
+import dev.kingverse.feature.settings.SettingsViewModel
+import dev.kingverse.feature.settings.settingsFeatureModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -114,6 +120,7 @@ fun main() = application {
             extensionsFeatureModule,
             downloadDataModule,
             downloadsFeatureModule,
+            settingsFeatureModule,
         ),
     )
 
@@ -175,6 +182,7 @@ private val SIDEBAR_DESTINATIONS = listOf(
     SidebarDestination(Route.Collections, "Collections", Icons.Filled.Collections),
     SidebarDestination(Route.Downloads, "Téléchargements", Icons.Filled.CloudDownload),
     SidebarDestination(Route.Extensions, "Extensions", Icons.Filled.Extension),
+    SidebarDestination(Route.Settings, "Paramètres", Icons.Filled.Settings),
 )
 
 /** Sidebar de navigation persistante (03_UI_UX.md §4), toujours visible sur Desktop. */
@@ -216,6 +224,7 @@ private fun KingVerseNavHost(koin: Koin) {
                 computePreloadWindow = koin.get<ComputePreloadWindowUseCase>(),
                 pageLoader = koin.get<PageLoader>(),
                 repository = koin.get<ReaderRepository>(),
+                observeReadingSettings = koin.get<ObserveReadingSettingsUseCase>(),
                 scope = CoroutineScope(SupervisorJob()),
             )
         }
@@ -273,6 +282,7 @@ private fun KingVerseNavHost(koin: Koin) {
                         onOpenExtensions = { route = Route.Extensions },
                         onOpenDownloads = { route = Route.Downloads },
                         onOpenCollections = { route = Route.Collections },
+                        onOpenSettings = { route = Route.Settings },
                         showTopBarActions = false, // la sidebar remplace ces boutons sur Desktop
                     )
                 }
@@ -317,6 +327,16 @@ private fun KingVerseNavHost(koin: Koin) {
                         )
                     }
                     CollectionsScreen(viewModel = viewModel, onBack = { route = Route.Library })
+                }
+                is Route.Settings -> {
+                    val viewModel = remember {
+                        SettingsViewModel(
+                            observeReadingSettings = koin.get<ObserveReadingSettingsUseCase>(),
+                            updateReadingSettings = koin.get<UpdateReadingSettingsUseCase>(),
+                            scope = CoroutineScope(SupervisorJob()),
+                        )
+                    }
+                    SettingsScreen(viewModel = viewModel, onBack = { route = Route.Library })
                 }
                 else -> Unit
             }

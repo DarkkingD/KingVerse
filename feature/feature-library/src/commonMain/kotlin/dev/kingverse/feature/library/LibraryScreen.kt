@@ -45,6 +45,7 @@ fun LibraryScreen(
     onOpenExtensions: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
     onOpenCollections: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     /** À `false` sur Desktop : la sidebar persistante (03_UI_UX.md §4) remplace déjà
      * ces boutons de navigation, les dupliquer dans la barre du haut serait confus. */
     showTopBarActions: Boolean = true,
@@ -60,6 +61,7 @@ fun LibraryScreen(
                         TextButton(onClick = onOpenCollections) { Text("Collections") }
                         TextButton(onClick = onOpenDownloads) { Text("Téléchargements") }
                         TextButton(onClick = onOpenExtensions) { Text("Extensions") }
+                        TextButton(onClick = onOpenSettings) { Text("Paramètres") }
                     }
                 },
             )

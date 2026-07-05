@@ -4,6 +4,7 @@ import dev.kingverse.core.common.KvResult
 import dev.kingverse.domain.reader.ChapterPage
 import dev.kingverse.domain.reader.ComputePreloadWindowUseCase
 import dev.kingverse.domain.reader.GetChapterPagesUseCase
+import dev.kingverse.domain.reader.ObserveReadingSettingsUseCase
 import dev.kingverse.domain.reader.PageLoader
 import dev.kingverse.domain.reader.ReaderChapter
 import dev.kingverse.domain.reader.ReaderRepository
@@ -16,6 +17,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
 /**
@@ -24,6 +27,11 @@ import kotlinx.coroutines.launch
  *
  * Kotlin pur, sans dépendance `androidx.lifecycle` (réutilisable sur Desktop), à
  * l'instar de `LibraryViewModel` — chaque application hôte fournit son propre [scope].
+ *
+ * Les préférences de lecture (`ReadingSettings`) sont observées réactivement depuis
+ * `feature-settings` (via la même base persistée) plutôt que codées en dur : un
+ * changement de mode Page/Webtoon ou de sens de lecture depuis l'écran Paramètres
+ * s'applique immédiatement à une lecture déjà en cours.
  */
 class ReaderViewModel(
     private val chapterId: String,
@@ -32,16 +40,24 @@ class ReaderViewModel(
     private val computePreloadWindow: ComputePreloadWindowUseCase,
     private val pageLoader: PageLoader,
     private val repository: ReaderRepository,
+    private val observeReadingSettings: ObserveReadingSettingsUseCase,
     private val scope: CoroutineScope,
-    initialSettings: ReadingSettings = ReadingSettings(),
 ) {
     private val _state = MutableStateFlow<ReaderUiState>(ReaderUiState.Loading)
     val state: StateFlow<ReaderUiState> = _state.asStateFlow()
 
-    private var settings: ReadingSettings = initialSettings
+    private var settings: ReadingSettings = ReadingSettings()
     private var saveProgressJob: Job? = null
 
     init {
+        observeReadingSettings()
+            .onEach { updated ->
+                settings = updated
+                (_state.value as? ReaderUiState.Content)?.let { current ->
+                    _state.value = current.copy(settings = updated)
+                }
+            }
+            .launchIn(scope)
         scope.launch { load() }
     }
 

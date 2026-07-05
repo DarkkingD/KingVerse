@@ -1,0 +1,25 @@
+-- Paramètres de lecture persistés (04_Reader.md §8, US-F2 de 01_PRD.md : "mêmes
+-- réglages" partagés entre Android et Desktop via la même base SQLDelight).
+-- Une seule ligne ("default") tant qu'il n'existe pas de profils multiples.
+CREATE TABLE reader_settings (
+    id TEXT NOT NULL PRIMARY KEY,
+    mode TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    fit_mode TEXT NOT NULL,
+    double_page TEXT NOT NULL,
+    webtoon_spacing_dp INTEGER NOT NULL,
+    color_filter TEXT NOT NULL,
+    preload_ahead INTEGER NOT NULL,
+    preload_behind INTEGER NOT NULL
+);
+
+-- Ligne par défaut (Phase 2, feature-settings).
+INSERT OR IGNORE INTO reader_settings (id, mode, direction, fit_mode, double_page, webtoon_spacing_dp, color_filter, preload_ahead, preload_behind)
+VALUES ('default', 'PAGE', 'RTL', 'FIT_WIDTH', 'AUTO', 0, 'NONE', 2, 1);
+
+selectDefault:
+SELECT * FROM reader_settings WHERE id = 'default';
+
+upsert:
+INSERT OR REPLACE INTO reader_settings(id, mode, direction, fit_mode, double_page, webtoon_spacing_dp, color_filter, preload_ahead, preload_behind)
+VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?);

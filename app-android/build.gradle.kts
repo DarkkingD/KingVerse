@@ -58,6 +58,7 @@ dependencies {
     implementation(project(":domain:domain-download"))
     implementation(project(":data:data-download"))
     implementation(project(":feature:feature-downloads"))
+    implementation(project(":feature:feature-settings"))
 
     implementation(compose.runtime)
     implementation(compose.material3)

@@ -130,6 +130,21 @@ CREATE TABLE source (
 );
 ```
 
+### 3.9 `reader_settings` (préférences de lecture)
+```sql
+CREATE TABLE reader_settings (
+    id TEXT NOT NULL PRIMARY KEY,
+    mode TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    fit_mode TEXT NOT NULL,
+    double_page TEXT NOT NULL,
+    webtoon_spacing_dp INTEGER NOT NULL,
+    color_filter TEXT NOT NULL,
+    preload_ahead INTEGER NOT NULL,
+    preload_behind INTEGER NOT NULL
+);
+```
+
 ## 4. Requêtes Réactives Typiques
 
 ```sql

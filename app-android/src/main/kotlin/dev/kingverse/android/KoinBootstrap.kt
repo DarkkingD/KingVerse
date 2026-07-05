@@ -14,6 +14,7 @@ import dev.kingverse.feature.downloads.downloadsFeatureModule
 import dev.kingverse.feature.extensions.extensionsFeatureModule
 import dev.kingverse.feature.library.libraryFeatureModule
 import dev.kingverse.feature.reader.readerFeatureModule
+import dev.kingverse.feature.settings.settingsFeatureModule
 import org.koin.core.context.GlobalContext
 import org.koin.dsl.module
 
@@ -62,6 +63,7 @@ internal fun ensureKoinStarted(context: Context) {
             extensionsFeatureModule,
             downloadDataModule,
             downloadsFeatureModule,
+            settingsFeatureModule,
         ),
     )
 }

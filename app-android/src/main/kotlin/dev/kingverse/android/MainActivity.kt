@@ -31,6 +31,7 @@ import dev.kingverse.domain.library.ObserveCollectionsUseCase
 import dev.kingverse.domain.library.ObserveMangaInCollectionUseCase
 import dev.kingverse.domain.library.RemoveFromLibraryUseCase
 import dev.kingverse.domain.reader.ComputePreloadWindowUseCase
+import dev.kingverse.domain.reader.ObserveReadingSettingsUseCase
 import dev.kingverse.domain.reader.GetChapterPagesUseCase
 import dev.kingverse.domain.reader.PageLoader
 import dev.kingverse.domain.reader.ReaderRepository
@@ -45,6 +46,8 @@ import dev.kingverse.feature.library.LibraryScreen
 import dev.kingverse.feature.library.LibraryViewModel
 import dev.kingverse.feature.reader.ReaderScreen
 import dev.kingverse.feature.reader.ReaderViewModel
+import dev.kingverse.feature.settings.SettingsScreen
+import dev.kingverse.feature.settings.SettingsViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -134,6 +137,7 @@ private fun KingVerseNavHost() {
                 onOpenExtensions = { route = Route.Extensions },
                 onOpenDownloads = { route = Route.Downloads },
                 onOpenCollections = { route = Route.Collections },
+                onOpenSettings = { route = Route.Settings },
             )
         }
         is Route.Reader -> {
@@ -145,6 +149,7 @@ private fun KingVerseNavHost() {
                     computePreloadWindow = koinGet<ComputePreloadWindowUseCase>(),
                     pageLoader = koinGet<PageLoader>(),
                     repository = koinGet<ReaderRepository>(),
+                    observeReadingSettings = koinGet<ObserveReadingSettingsUseCase>(),
                     scope = CoroutineScope(SupervisorJob()),
                 )
             }
@@ -186,6 +191,16 @@ private fun KingVerseNavHost() {
             }
             CollectionsScreen(viewModel = viewModel, onBack = { route = Route.Library })
         }
-        else -> Unit // Search / Settings : branchés dans les phases suivantes
+        is Route.Settings -> {
+            val viewModel = remember {
+                SettingsViewModel(
+                    observeReadingSettings = koinGet<dev.kingverse.domain.reader.ObserveReadingSettingsUseCase>(),
+                    updateReadingSettings = koinGet<dev.kingverse.domain.reader.UpdateReadingSettingsUseCase>(),
+                    scope = CoroutineScope(SupervisorJob()),
+                )
+            }
+            SettingsScreen(viewModel = viewModel, onBack = { route = Route.Library })
+        }
+        else -> Unit // Search : branché dans les phases suivantes
     }
 }
