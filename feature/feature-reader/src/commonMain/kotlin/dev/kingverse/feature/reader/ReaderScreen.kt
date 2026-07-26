@@ -21,6 +21,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -53,8 +54,21 @@ import dev.kingverse.domain.reader.ReadingMode
  * en dehors du bouton système Android ou de la touche Échap sur Desktop.
  */
 @Composable
-fun ReaderScreen(viewModel: ReaderViewModel, modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
+fun ReaderScreen(
+    viewModel: ReaderViewModel,
+    modifier: Modifier = Modifier,
+    onBack: () -> Unit = {},
+    /** US-C5 : appelé une seule fois avec l'id du chapitre suivant dès que le lecteur
+     * dépasse la dernière page — à l'appelant de recréer un ReaderViewModel pour ce
+     * nouveau chapitre (même pattern que `onOpenChapter` de la fiche série). */
+    onNextChapter: (String) -> Unit = {},
+) {
     val state by viewModel.state.collectAsState()
+    val nextChapterId by viewModel.navigateToNextChapter.collectAsState()
+
+    LaunchedEffect(nextChapterId) {
+        nextChapterId?.let(onNextChapter)
+    }
 
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when (val current = state) {

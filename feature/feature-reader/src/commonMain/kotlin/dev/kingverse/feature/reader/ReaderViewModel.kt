@@ -42,9 +42,18 @@ class ReaderViewModel(
     private val repository: ReaderRepository,
     private val observeReadingSettings: ObserveReadingSettingsUseCase,
     private val scope: CoroutineScope,
+    /** Id du chapitre suivant de la série (US-C5), `null` si aucun "suivant" n'a de sens
+     * (démonstration, fichier local) ou pour le dernier chapitre. */
+    private val nextChapterId: String? = null,
 ) {
     private val _state = MutableStateFlow<ReaderUiState>(ReaderUiState.Loading)
     val state: StateFlow<ReaderUiState> = _state.asStateFlow()
+
+    // Signal one-shot consommé par ReaderScreen (LaunchedEffect) pour naviguer vers le
+    // chapitre suivant — ce ViewModel ne navigue jamais lui-même (12_Coding_Standards.md
+    // §3), il se contente d'exposer l'intention, comme le reste de l'écran.
+    private val _navigateToNextChapter = MutableStateFlow<String?>(null)
+    val navigateToNextChapter: StateFlow<String?> = _navigateToNextChapter.asStateFlow()
 
     private var settings: ReadingSettings = ReadingSettings()
     private var saveProgressJob: Job? = null
@@ -104,7 +113,15 @@ class ReaderViewModel(
     }
 
     private fun moveTo(current: ReaderUiState.Content, targetIndex: Int) {
-        if (targetIndex !in current.pages.indices) return
+        if (targetIndex !in current.pages.indices) {
+            // Fin de chapitre (04_Reader.md §7 : "passage automatique au chapitre
+            // suivant") : seulement en dépassant la DERNIÈRE page, jamais en reculant
+            // avant la première — et seulement s'il existe effectivement un suivant.
+            if (targetIndex >= current.pages.size) {
+                nextChapterId?.let { _navigateToNextChapter.value = it }
+            }
+            return
+        }
         _state.value = current.copy(currentIndex = targetIndex)
         preloadAround(targetIndex, current.pages, current.chapter)
         scheduleProgressSave(current, targetIndex, scrollOffsetRatio = null)

@@ -15,3 +15,12 @@ SELECT * FROM manga_chapter WHERE manga_id = ? ORDER BY chapter_number ASC;
 
 markAsRead:
 UPDATE manga_chapter SET is_read = 1 WHERE id = ?;
+
+-- Persiste les métadonnées d'un chapitre listé depuis une extension réelle (Phase 2,
+-- ReaderRepositoryImpl.getChapterList) : sans cette ligne, `markAsRead`/le nettoyage
+-- auto des téléchargements (US-D3) n'ont aucune ligne à mettre à jour puisque cette
+-- table n'était jusqu'ici jamais alimentée pour les chapitres distants. `OR IGNORE` :
+-- ne réécrit jamais is_downloaded/is_read déjà connus lors d'un rafraîchissement.
+insertOrIgnore:
+INSERT OR IGNORE INTO manga_chapter(id, manga_id, chapter_number, title, published_at, is_downloaded, is_read)
+VALUES (?, ?, ?, ?, ?, 0, 0);

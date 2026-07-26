@@ -78,6 +78,20 @@ class DownloadRepositoryImpl(
             KvResult.Failure(KvError.StorageError(message = t.message ?: "Failed to cancel download", cause = t))
         }
 
+    override suspend fun cleanupReadDownloads(retentionDays: Int): KvResult<Int> =
+        try {
+            if (retentionDays <= 0) {
+                KvResult.Success(0)
+            } else {
+                val cutoffMillis = System.currentTimeMillis() - retentionDays * MILLIS_PER_DAY
+                val candidates = localDataSource.selectCleanupCandidates(cutoffMillis)
+                candidates.forEach { localDataSource.delete(it.id) }
+                KvResult.Success(candidates.size)
+            }
+        } catch (t: Throwable) {
+            KvResult.Failure(KvError.StorageError(message = t.message ?: "Failed to cleanup read downloads", cause = t))
+        }
+
     override suspend fun recoverOrphanedTasks(): KvResult<Unit> =
         try {
             val recovered = recoverOrphanedTasks(localDataSource.selectAll())
@@ -96,4 +110,8 @@ class DownloadRepositoryImpl(
         } catch (t: Throwable) {
             KvResult.Failure(KvError.StorageError(message = t.message ?: "Failed to recover orphaned tasks", cause = t))
         }
+
+    private companion object {
+        const val MILLIS_PER_DAY = 24 * 60 * 60 * 1000L
+    }
 }

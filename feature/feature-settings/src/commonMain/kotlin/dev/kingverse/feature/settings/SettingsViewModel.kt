@@ -49,4 +49,6 @@ class SettingsViewModel(
     fun setPreloadAhead(value: Int) = update { it.copy(preloadAhead = value.coerceIn(1, 5)) }
     fun setPreloadBehind(value: Int) = update { it.copy(preloadBehind = value.coerceIn(1, 5)) }
     fun setThemeMode(themeMode: AppThemeMode) = update { it.copy(themeMode = themeMode) }
+    fun setCleanupAfterDays(days: Int) = update { it.copy(cleanupAfterDays = days) }
+    fun setFontScale(scale: Float) = update { it.copy(fontScale = scale) }
 }

@@ -16,7 +16,11 @@ import dev.kingverse.data.extension.extensionDataModule
 import dev.kingverse.data.library.libraryDataModule
 import dev.kingverse.data.reader.readerDataModule
 import dev.kingverse.data.search.searchDataModule
+import dev.kingverse.domain.download.CleanupReadDownloadsUseCase
 import dev.kingverse.domain.download.RecoverOrphanedDownloadsUseCase
+import dev.kingverse.domain.library.CheckForNewChaptersUseCase
+import dev.kingverse.domain.library.GetLibraryUseCase
+import dev.kingverse.domain.reader.ObserveReadingSettingsUseCase
 import dev.kingverse.feature.downloads.downloadsFeatureModule
 import dev.kingverse.feature.extensions.extensionsFeatureModule
 import dev.kingverse.feature.library.libraryFeatureModule
@@ -26,6 +30,7 @@ import dev.kingverse.feature.settings.settingsFeatureModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 import org.koin.dsl.module
@@ -89,5 +94,20 @@ internal fun ensureKoinStarted(context: Context) {
     // attendre que l'utilisateur rouvre l'écran Téléchargements.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         GlobalContext.get().get<RecoverOrphanedDownloadsUseCase>().invoke()
+
+        // Nettoyage auto des téléchargements lus (US-D3, 05_Downloads.md) : un seul
+        // passage au démarrage, avec la valeur de rétention actuellement réglée dans
+        // Paramètres (voir ReadingSettings.cleanupAfterDays).
+        val retentionDays = GlobalContext.get().get<ObserveReadingSettingsUseCase>()().first().cleanupAfterDays
+        GlobalContext.get().get<CleanupReadDownloadsUseCase>().invoke(retentionDays)
+
+        // Vérification des nouveaux chapitres (US-B3, 01_PRD.md) : un seul passage au
+        // démarrage, best-effort par série — pas de vraie planification périodique
+        // configurable ni de détection wifi-only/quota réseau (limite documentée,
+        // nécessiterait un vrai scheduler par plateforme comme BackgroundDownloadScheduler).
+        val checkForNewChapters = GlobalContext.get().get<CheckForNewChaptersUseCase>()
+        GlobalContext.get().get<GetLibraryUseCase>()().first().forEach { entry ->
+            checkForNewChapters(entry.manga.id, entry.manga.sourceId, entry.manga.remoteId)
+        }
     }
 }

@@ -1,6 +1,7 @@
 package dev.kingverse.feature.downloads
 
 import dev.kingverse.domain.download.CancelDownloadUseCase
+import dev.kingverse.domain.download.CleanupReadDownloadsUseCase
 import dev.kingverse.domain.download.EnqueueDownloadUseCase
 import dev.kingverse.domain.download.ObserveDownloadQueueUseCase
 import dev.kingverse.domain.download.PauseDownloadUseCase
@@ -17,5 +18,6 @@ val downloadsFeatureModule = module {
     factory { ResumeDownloadUseCase(get()) }
     factory { CancelDownloadUseCase(get()) }
     factory { RecoverOrphanedDownloadsUseCase(get()) }
-    factory { (scope: CoroutineScope) -> DownloadsViewModel(get(), get(), get(), get(), scope) }
+    factory { CleanupReadDownloadsUseCase(get()) }
+    factory { (scope: CoroutineScope) -> DownloadsViewModel(get(), get(), get(), get(), get(), get(), scope) }
 }

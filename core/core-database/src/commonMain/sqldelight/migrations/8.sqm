@@ -1,0 +1,3 @@
+-- Migration v8 -> v9 : ajout de la colonne font_scale à reader_settings (taille de
+-- police ajustable, accessibilité). Même mécanisme que 2.sqm/6.sqm.
+ALTER TABLE reader_settings ADD COLUMN font_scale REAL NOT NULL DEFAULT 1.0;

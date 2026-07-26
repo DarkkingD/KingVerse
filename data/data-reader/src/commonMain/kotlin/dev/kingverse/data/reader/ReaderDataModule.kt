@@ -11,7 +11,8 @@ import org.koin.dsl.module
 
 /** Module Koin de la couche data pour la feature Lecteur (02_Architecture.md §5). */
 val readerDataModule = module {
-    single<ReaderRepository> { ReaderRepositoryImpl(get(), get(), get(), get()) }
+    single<ReaderRepository> { ReaderRepositoryImpl(get(), get(), get(), get(), get(), get()) }
+    single { RemoteChapterRegistry() }
     single<FixtureChapterProvider> { FixtureChapterProvider() }
     single<ReadingProgressLocalDataSource> { ReadingProgressLocalDataSource(get(), get(named("io"))) }
     single<LocalFilePicker> { LocalFilePicker() }

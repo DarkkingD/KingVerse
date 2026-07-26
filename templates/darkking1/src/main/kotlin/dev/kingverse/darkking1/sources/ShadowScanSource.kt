@@ -17,10 +17,10 @@ import dev.kingverse.extensionsdk.SourceHttpClient
  * ⚠️ URL de base NON vérifiée — placeholder à corriger avant utilisation.
  * Domaine NON confirmé (seule une team "Shadow Scans" sur MangaDex a été trouvée) — à vérifier/corriger avant usage.
  *
- * Générée à partir du template officiel d'extension KingVerse. Le squelette
- * compile mais les 4 fonctions parseXxx() restent des TODO() tant que le vrai
- * format HTML/JSON de ShadowScan n'a pas été vérifié à la main (ouvrir le site,
- * inspecter le DOM ou les requêtes réseau).
+ * Générée à partir du template officiel d'extension KingVerse. Parsing branché sur
+ * MadaraHtmlParser (thème WordPress générique) : compile et devrait fonctionner sur un
+ * vrai site du thème Madara, mais aucun sélecteur n'a été vérifié contre le HTML réel de
+ * ShadowScan (voir le README du module — à confirmer avant usage en production).
  *
  * Rappel : le constructeur DOIT garder exactement cette forme (SourceHttpClient)
  * — c'est ce que l'app instancie par réflexion.
@@ -74,21 +74,12 @@ class ShadowScanSource(private val httpClient: SourceHttpClient) : ContentSource
     private fun parseSearchResults(body: String): List<SeriesRef> =
         MadaraHtmlParser.parseSearchResults(body, baseUrl)
 
-    private fun parseSeriesDetail(body: String, seriesId: String): SeriesDetail {
-        TODO(
-            "Parser la fiche série de ShadowScan ici. Exemple de valeur de retour :\n" +
-            "SeriesDetail(id = seriesId, title = \"...\", description = \"...\", " +
-            "coverUrl = \"...\", status = SourceSeriesStatus.ONGOING, tags = listOf(\"action\"))"
-        )
-    }
+    private fun parseSeriesDetail(body: String, seriesId: String): SeriesDetail =
+        MadaraHtmlParser.parseSeriesDetail(body, seriesId, baseUrl)
 
     private fun parseChapterList(body: String, seriesId: String): List<ChapterRef> =
         MadaraHtmlParser.parseChapterList(body, seriesId)
 
-    private fun parsePageList(body: String): List<PageRef> {
-        TODO(
-            "Parser la liste des pages d'un chapitre ShadowScan ici. Exemple :\n" +
-            "body.split(\",\").mapIndexed { index, url -> PageRef(index = index, imageUrl = url) }"
-        )
-    }
+    private fun parsePageList(body: String): List<PageRef> =
+        MadaraHtmlParser.parsePageList(body, baseUrl)
 }

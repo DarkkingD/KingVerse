@@ -141,7 +141,42 @@ private fun SettingsContent(settings: ReadingSettings, viewModel: SettingsViewMo
                 onValueChange = viewModel::setPreloadBehind,
             )
         }
+        item {
+            // US-D3 (05_Downloads.md) : rattaché à ReadingSettings par le même
+            // pragmatisme que le thème visuel (voir son KDoc côté domain-reader).
+            SettingsChoiceRow(
+                label = "Nettoyage auto des téléchargements lus",
+                options = CLEANUP_AFTER_DAYS_OPTIONS,
+                selected = settings.cleanupAfterDays,
+                labelFor = { it.cleanupLabel() },
+                onSelect = viewModel::setCleanupAfterDays,
+            )
+        }
+        item {
+            // Accessibilité (01_PRD.md §5 : "taille de police ajustable") — appliqué à
+            // toute l'interface via KingVerseTheme, pas seulement à l'écran Lecteur.
+            SettingsChoiceRow(
+                label = "Taille de police",
+                options = FONT_SCALE_OPTIONS,
+                selected = settings.fontScale,
+                labelFor = { it.fontScaleLabel() },
+                onSelect = viewModel::setFontScale,
+            )
+        }
     }
+}
+
+private val CLEANUP_AFTER_DAYS_OPTIONS = listOf(0, 7, 30, 90)
+
+private fun Int.cleanupLabel(): String = if (this <= 0) "Jamais" else "$this jours"
+
+private val FONT_SCALE_OPTIONS = listOf(0.85f, 1f, 1.15f, 1.3f)
+
+private fun Float.fontScaleLabel(): String = when (this) {
+    0.85f -> "Petite"
+    1f -> "Normale"
+    1.15f -> "Grande"
+    else -> "Très grande"
 }
 
 @Composable

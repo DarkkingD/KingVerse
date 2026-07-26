@@ -17,10 +17,10 @@ import dev.kingverse.extensionsdk.SourceHttpClient
  * ⚠️ URL de base NON vérifiée — placeholder à corriger avant utilisation.
  * ATTENTION : le AsuraScans le plus connu publie en anglais, pas en français (language ci-dessous mis à "en" en conséquence). Si tu vises une team francophone homonyme, remplace ce domaine.
  *
- * Générée à partir du template officiel d'extension KingVerse. Le squelette
- * compile mais les 4 fonctions parseXxx() restent des TODO() tant que le vrai
- * format HTML/JSON de AsuraScans n'a pas été vérifié à la main (ouvrir le site,
- * inspecter le DOM ou les requêtes réseau).
+ * Générée à partir du template officiel d'extension KingVerse. Parsing branché sur
+ * MadaraHtmlParser (thème WordPress générique) : compile et devrait fonctionner sur un
+ * vrai site du thème Madara, mais aucun sélecteur n'a été vérifié contre le HTML réel de
+ * AsuraScans (voir le README du module — à confirmer avant usage en production).
  *
  * Rappel : le constructeur DOIT garder exactement cette forme (SourceHttpClient)
  * — c'est ce que l'app instancie par réflexion.
@@ -74,21 +74,12 @@ class AsuraScansSource(private val httpClient: SourceHttpClient) : ContentSource
     private fun parseSearchResults(body: String): List<SeriesRef> =
         MadaraHtmlParser.parseSearchResults(body, baseUrl)
 
-    private fun parseSeriesDetail(body: String, seriesId: String): SeriesDetail {
-        TODO(
-            "Parser la fiche série de AsuraScans ici. Exemple de valeur de retour :\n" +
-            "SeriesDetail(id = seriesId, title = \"...\", description = \"...\", " +
-            "coverUrl = \"...\", status = SourceSeriesStatus.ONGOING, tags = listOf(\"action\"))"
-        )
-    }
+    private fun parseSeriesDetail(body: String, seriesId: String): SeriesDetail =
+        MadaraHtmlParser.parseSeriesDetail(body, seriesId, baseUrl)
 
     private fun parseChapterList(body: String, seriesId: String): List<ChapterRef> =
         MadaraHtmlParser.parseChapterList(body, seriesId)
 
-    private fun parsePageList(body: String): List<PageRef> {
-        TODO(
-            "Parser la liste des pages d'un chapitre AsuraScans ici. Exemple :\n" +
-            "body.split(\",\").mapIndexed { index, url -> PageRef(index = index, imageUrl = url) }"
-        )
-    }
+    private fun parsePageList(body: String): List<PageRef> =
+        MadaraHtmlParser.parsePageList(body, baseUrl)
 }

@@ -26,17 +26,21 @@ avant de builder.
 Fait, pour chaque source :
 - Classe `ContentSource` valide (constructeur `(SourceHttpClient)`, id/name/language/apiVersion).
 - `search()`, `getSeriesDetail()`, `getChapterList()`, `getPageList()` déjà câblées vers des URLs plausibles.
-- `parseSearchResults()` et `parseChapterList()` déjà branchées sur `parser/MadaraHtmlParser.kt`
-  (beaucoup de sites de scan FR tournent sur le thème WordPress "Madara" — sélecteurs génériques
-  inspirés de ce thème, **non testés en conditions réelles**).
+- **Les 4 fonctions `parseXxx()` sont maintenant toutes branchées** sur `parser/MadaraHtmlParser.kt`
+  (`parseSearchResults`, `parseSeriesDetail`, `parseChapterList`, `parsePageList`) — plus aucun
+  `TODO()` dans les 10 sources. Beaucoup de sites de scan FR tournent sur le thème WordPress
+  "Madara" : sélecteurs génériques inspirés de ce thème (`div.summary__content` pour la
+  description, `div.reading-content img` pour les pages, etc.), **non testés en conditions
+  réelles** — aucun accès réseau aux 10 sites n'a été possible pour vérifier le HTML exact.
 
-**Encore des `TODO()` à remplir à la main, site par site** (le vrai format varie trop
-pour être deviné sans inspecter chaque site) :
-- `parseSeriesDetail()` — description, statut, tags.
-- `parsePageList()` — liste des images d'un chapitre.
-- Pour les sources marquées ❌ ci-dessus : corriger `baseUrl` avant tout.
-- Pour toutes : vérifier que les sélecteurs de `MadaraHtmlParser` collent vraiment
-  (ouvrir le site, F12 → inspecter le DOM des pages de recherche / chapitre).
+**Reste à faire, site par site, avant un usage en production** :
+- Pour les sources marquées ❌ ci-dessus : corriger `baseUrl` avant tout — sans ça, aucune
+  requête ne peut aboutir, indépendamment de la qualité du parsing.
+- Pour toutes : vérifier que les sélecteurs de `MadaraHtmlParser` collent vraiment au thème
+  réel du site (ouvrir le site, F12 → inspecter le DOM des pages de recherche, fiche série et
+  chapitre) — si un site ne tourne pas sur Madara ou une variante personnalisée trop
+  éloignée, écrire un parsing dédié dans la classe de la source concernée plutôt que de
+  forcer `MadaraHtmlParser`.
 
 ## Structure du module
 

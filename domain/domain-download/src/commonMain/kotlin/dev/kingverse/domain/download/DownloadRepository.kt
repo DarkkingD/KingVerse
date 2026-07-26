@@ -30,4 +30,11 @@ interface DownloadRepository {
      * vérification d'intégrité des pages déjà écrites.
      */
     suspend fun recoverOrphanedTasks(): KvResult<Unit>
+
+    /**
+     * Supprime de la file les tâches terminées dont le chapitre est lu depuis plus de
+     * [retentionDays] jours (US-D3). `retentionDays <= 0` désactive le nettoyage.
+     * Retourne le nombre de tâches supprimées.
+     */
+    suspend fun cleanupReadDownloads(retentionDays: Int): KvResult<Int>
 }

@@ -15,6 +15,11 @@ kotlin {
             implementation(project(":core:core-common"))
             implementation(project(":core:core-database"))
             implementation(project(":domain:domain-library"))
+            // ExtensionRegistry (RegistryExtensionGateway) — même pattern de dépendance
+            // que data-search vers data-extension, seul module autorisé à détenir une
+            // instance ContentSource vivante.
+            implementation(project(":extension-sdk"))
+            implementation(project(":data:data-extension"))
             implementation(libs.sqldelight.coroutines)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.koin.core)

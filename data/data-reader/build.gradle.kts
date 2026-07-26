@@ -1,6 +1,6 @@
 // Module data-reader — implémentation du moteur de lecture (04_Reader.md).
-// Phase 1 (13_Roadmap.md §3) : source de pages par fixtures locales uniquement,
-// aucune extension réelle branchée avant Phase 2.
+// Trois origines de pages : fixtures locales (Phase 1), fichiers CBZ/CBR/PDF importés,
+// et extensions réelles via ExtensionRegistry (Phase 2, voir ReaderRepositoryImpl).
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidLibrary)
@@ -17,6 +17,10 @@ kotlin {
             implementation(project(":core:core-common"))
             implementation(project(":core:core-database"))
             implementation(project(":domain:domain-reader"))
+            // ExtensionRegistry (chapitres/pages d'une extension réelle) — même pattern de
+            // dépendance que data-search/data-library vers data-extension.
+            implementation(project(":extension-sdk"))
+            implementation(project(":data:data-extension"))
             implementation(libs.sqldelight.coroutines)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.koin.core)
@@ -27,6 +31,10 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.coroutines.test)
+            // Base SQLDelight en mémoire pour ReaderRepositoryImplTest — même pattern que
+            // SearchRepositoryImplTest (data-search).
+            implementation(libs.sqldelight.sqlite.driver)
         }
         val androidMain by getting {
             dependencies {

@@ -55,6 +55,7 @@ import dev.kingverse.data.library.libraryDataModule
 import dev.kingverse.data.reader.readerDataModule
 import dev.kingverse.data.search.searchDataModule
 import dev.kingverse.domain.download.CancelDownloadUseCase
+import dev.kingverse.domain.download.CleanupReadDownloadsUseCase
 import dev.kingverse.domain.download.EnqueueDownloadUseCase
 import dev.kingverse.domain.download.ObserveDownloadQueueUseCase
 import dev.kingverse.domain.download.PauseDownloadUseCase
@@ -68,15 +69,20 @@ import dev.kingverse.domain.extension.ToggleExtensionUseCase
 import dev.kingverse.domain.extension.UninstallExtensionUseCase
 import dev.kingverse.domain.library.AddMangaToCollectionUseCase
 import dev.kingverse.domain.library.AddToLibraryUseCase
+import dev.kingverse.domain.library.CheckForNewChaptersUseCase
 import dev.kingverse.domain.library.CreateCollectionUseCase
 import dev.kingverse.domain.library.DeleteCollectionUseCase
 import dev.kingverse.domain.library.GetLibraryUseCase
 import dev.kingverse.domain.library.Manga
 import dev.kingverse.domain.library.MangaStatus
+import dev.kingverse.domain.library.MarkNewChaptersSeenUseCase
 import dev.kingverse.domain.library.ObserveCollectionsUseCase
 import dev.kingverse.domain.library.ObserveMangaInCollectionUseCase
+import dev.kingverse.domain.library.RefreshSeriesUseCase
 import dev.kingverse.domain.library.RemoveFromLibraryUseCase
+import dev.kingverse.domain.library.SortLibraryEntriesUseCase
 import dev.kingverse.domain.reader.ComputePreloadWindowUseCase
+import dev.kingverse.domain.reader.GetChapterListUseCase
 import dev.kingverse.domain.reader.ObserveReadingSettingsUseCase
 import dev.kingverse.domain.reader.UpdateReadingSettingsUseCase
 import dev.kingverse.domain.reader.AppThemeMode
@@ -101,6 +107,8 @@ import dev.kingverse.feature.library.CollectionsScreen
 import dev.kingverse.feature.library.CollectionsViewModel
 import dev.kingverse.feature.library.LibraryScreen
 import dev.kingverse.feature.library.LibraryViewModel
+import dev.kingverse.feature.library.SeriesDetailScreen
+import dev.kingverse.feature.library.SeriesDetailViewModel
 import dev.kingverse.feature.library.libraryFeatureModule
 import dev.kingverse.feature.reader.ReaderEvent
 import dev.kingverse.feature.reader.ReaderScreen
@@ -115,6 +123,7 @@ import dev.kingverse.feature.settings.settingsFeatureModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.core.Koin
 import org.koin.core.context.GlobalContext
@@ -165,13 +174,25 @@ fun main() = application {
     // nécessaire ici que côté Android.
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
         GlobalContext.get().get<RecoverOrphanedDownloadsUseCase>().invoke()
+
+        // Nettoyage auto des téléchargements lus (US-D3, 05_Downloads.md) — même
+        // mécanisme que KoinBootstrap.kt côté Android.
+        val retentionDays = GlobalContext.get().get<ObserveReadingSettingsUseCase>()().first().cleanupAfterDays
+        GlobalContext.get().get<CleanupReadDownloadsUseCase>().invoke(retentionDays)
+
+        // Vérification des nouveaux chapitres (US-B3) — même mécanisme que KoinBootstrap.kt
+        // côté Android (portée réduite : un seul passage au démarrage, voir son commentaire).
+        val checkForNewChapters = GlobalContext.get().get<CheckForNewChaptersUseCase>()
+        GlobalContext.get().get<GetLibraryUseCase>()().first().forEach { entry ->
+            checkForNewChapters(entry.manga.id, entry.manga.sourceId, entry.manga.remoteId)
+        }
     }
 
     Window(onCloseRequest = ::exitApplication, title = "KingVerse") {
         val koin = GlobalContext.get()
         val themeSettingsFlow = remember { koin.get<ObserveReadingSettingsUseCase>()() }
         val themeSettings by themeSettingsFlow.collectAsState(initial = ReadingSettings())
-        KingVerseTheme(useDarkTheme = themeSettings.themeMode == AppThemeMode.DARK) {
+        KingVerseTheme(useDarkTheme = themeSettings.themeMode == AppThemeMode.DARK, fontScale = themeSettings.fontScale) {
             KingVerseNavHost(koin = koin)
         }
     }
@@ -294,6 +315,7 @@ private fun KingVerseNavHost(koin: Koin) {
                 repository = koin.get<ReaderRepository>(),
                 observeReadingSettings = koin.get<ObserveReadingSettingsUseCase>(),
                 scope = CoroutineScope(SupervisorJob()),
+                nextChapterId = current.remainingChapterIds.firstOrNull(),
             )
         }
     }
@@ -316,12 +338,14 @@ private fun KingVerseNavHost(koin: Koin) {
                         LibraryViewModel(
                             getLibrary = koin.get<GetLibraryUseCase>(),
                             removeFromLibrary = koin.get<RemoveFromLibraryUseCase>(),
+                            sortLibraryEntries = koin.get<SortLibraryEntriesUseCase>(),
+                            checkForNewChapters = koin.get<CheckForNewChaptersUseCase>(),
                             scope = CoroutineScope(SupervisorJob()),
                         )
                     }
                     LibraryScreen(
                         viewModel = viewModel,
-                        onOpenSeries = { /* branché en Phase 2 avec de vraies séries */ },
+                        onOpenSeries = { mangaId -> route = Route.SeriesDetail(mangaId) },
                         onOpenDemoReader = { route = Route.Reader(chapterId = DEMO_CHAPTER_ID) },
                         onEnqueueDemoDownload = {
                             val enqueue = koin.get<EnqueueDownloadUseCase>()
@@ -366,8 +390,15 @@ private fun KingVerseNavHost(koin: Koin) {
                 }
                 is Route.Reader -> {
                     // Réutilise l'instance dérivée plus haut, n'en crée jamais une seconde.
+                    val current = route as Route.Reader
                     currentReaderViewModel?.let {
-                        ReaderScreen(viewModel = it, onBack = { route = Route.Library })
+                        ReaderScreen(
+                            viewModel = it,
+                            onBack = { route = Route.Library },
+                            onNextChapter = { nextId ->
+                                route = Route.Reader(chapterId = nextId, remainingChapterIds = current.remainingChapterIds.drop(1))
+                            },
+                        )
                     }
                 }
                 is Route.Extensions -> {
@@ -391,6 +422,8 @@ private fun KingVerseNavHost(koin: Koin) {
                             pauseDownload = koin.get<PauseDownloadUseCase>(),
                             resumeDownload = koin.get<ResumeDownloadUseCase>(),
                             cancelDownload = koin.get<CancelDownloadUseCase>(),
+                            cleanupReadDownloads = koin.get<CleanupReadDownloadsUseCase>(),
+                            observeReadingSettings = koin.get<ObserveReadingSettingsUseCase>(),
                             scope = CoroutineScope(SupervisorJob()),
                         )
                     }
@@ -433,7 +466,26 @@ private fun KingVerseNavHost(koin: Koin) {
                     }
                     SearchScreen(viewModel = viewModel, onBack = { route = Route.Library })
                 }
-                else -> Unit
+                is Route.SeriesDetail -> {
+                    val current = route as Route.SeriesDetail
+                    val viewModel = remember(current.mangaId) {
+                        SeriesDetailViewModel(
+                            mangaId = current.mangaId,
+                            getLibrary = koin.get<GetLibraryUseCase>(),
+                            refreshSeries = koin.get<RefreshSeriesUseCase>(),
+                            getChapterList = koin.get<GetChapterListUseCase>(),
+                            markNewChaptersSeen = koin.get<MarkNewChaptersSeenUseCase>(),
+                            scope = CoroutineScope(SupervisorJob()),
+                        )
+                    }
+                    SeriesDetailScreen(
+                        viewModel = viewModel,
+                        onBack = { route = Route.Library },
+                        onOpenChapter = { chapterId, remainingChapterIds ->
+                            route = Route.Reader(chapterId = chapterId, remainingChapterIds = remainingChapterIds)
+                        },
+                    )
+                }
             }
         }
     }

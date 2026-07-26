@@ -51,6 +51,24 @@ class MangaLocalDataSource(
     fun remove(mangaId: String) {
         database.libraryEntryQueries.removeFromLibrary(mangaId)
     }
+
+    /** Dernier nombre de chapitres connu pour cette série (0 si jamais vérifié). */
+    fun selectKnownChapterCount(mangaId: String): Int =
+        database.libraryEntryQueries.selectKnownChapterCount(mangaId).executeAsOneOrNull()?.toInt() ?: 0
+
+    /** Résultat d'un CheckForNewChaptersUseCase (US-B3) : persiste le nouveau compte connu. */
+    fun updateChapterCheckResult(mangaId: String, knownChapterCount: Int, newChaptersCount: Int) {
+        database.libraryEntryQueries.updateChapterCheckResult(
+            known_chapter_count = knownChapterCount.toLong(),
+            new_chapters_count = newChaptersCount.toLong(),
+            manga_id = mangaId,
+        )
+    }
+
+    /** Efface le badge "nouveaux chapitres" — appelé à l'ouverture de la fiche série. */
+    fun markNewChaptersSeen(mangaId: String) {
+        database.libraryEntryQueries.markNewChaptersSeen(mangaId)
+    }
 }
 
 /**
@@ -72,4 +90,5 @@ private fun dev.kingverse.core.database.ObserveLibrary.toLibraryEntry(): Library
             lastMetadataSync = last_metadata_sync,
         ),
         addedAt = added_at,
+        newChaptersCount = new_chapters_count.toInt(),
     )

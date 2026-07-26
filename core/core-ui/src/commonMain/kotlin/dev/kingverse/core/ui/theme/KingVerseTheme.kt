@@ -2,6 +2,9 @@ package dev.kingverse.core.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 
 /**
  * Point d'entrée unique du thème KingVerse, partagé par toutes les `feature-*`
@@ -13,17 +16,29 @@ import androidx.compose.runtime.Composable
  * 03_UI_UX.md §1.4 demande explicitement un mode sombre par défaut ("Dark First"),
  * pas seulement une préférence système. Le thème clair reste disponible en le passant
  * explicitement à `false` (bascule prévue depuis l'écran Paramètres, `feature-settings`).
+ *
+ * [fontScale] (accessibilité, 01_PRD.md §5 : "taille de police ajustable") est appliqué
+ * en réécrivant [LocalDensity] plutôt qu'en dupliquant [KingVerseTypography] à plusieurs
+ * échelles fixes : toutes les tailles `sp` du thème (et celles de tout Composable enfant)
+ * suivent alors ce facteur automatiquement, sans dépendre d'une préférence "grande
+ * police" du système d'exploitation.
  */
 @Composable
 fun KingVerseTheme(
     useDarkTheme: Boolean = true,
+    fontScale: Float = 1f,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = if (useDarkTheme) KingVerseDarkColorScheme else KingVerseLightColorScheme
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = KingVerseTypography,
-        shapes = KingVerseShapes,
-        content = content,
-    )
+    val baseDensity = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(density = baseDensity.density, fontScale = baseDensity.fontScale * fontScale),
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = KingVerseTypography,
+            shapes = KingVerseShapes,
+            content = content,
+        )
+    }
 }

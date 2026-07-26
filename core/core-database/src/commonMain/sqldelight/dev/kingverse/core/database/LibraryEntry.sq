@@ -3,21 +3,43 @@ CREATE TABLE library_entry (
     manga_id TEXT NOT NULL PRIMARY KEY REFERENCES manga(id) ON DELETE CASCADE,
     added_at INTEGER NOT NULL,
     notify_new_chapters INTEGER NOT NULL DEFAULT 1,
-    auto_download INTEGER NOT NULL DEFAULT 0
+    auto_download INTEGER NOT NULL DEFAULT 0,
+    -- Badge "nouveaux chapitres" (US-B3, 01_PRD.md) : known_chapter_count est le nombre
+    -- de chapitres vu lors du dernier CheckForNewChaptersUseCase ; new_chapters_count est
+    -- le delta affiché en badge (MangaCard.unreadCount), remis à 0 dès que l'utilisateur
+    -- ouvre la fiche série (voir SeriesDetailViewModel).
+    known_chapter_count INTEGER NOT NULL DEFAULT 0,
+    new_chapters_count INTEGER NOT NULL DEFAULT 0
 );
 
+-- `known_chapter_count`/`new_chapters_count` préservés via sous-requête (même pattern que
+-- Source.sq pour pinned_key_fingerprint) : ce upsert est aussi appelé par refreshSeries()
+-- à chaque rafraîchissement de métadonnées, pas seulement à l'ajout initial.
 insertOrReplace:
-INSERT OR REPLACE INTO library_entry(manga_id, added_at, notify_new_chapters, auto_download)
-VALUES (?, ?, ?, ?);
+INSERT OR REPLACE INTO library_entry(manga_id, added_at, notify_new_chapters, auto_download, known_chapter_count, new_chapters_count)
+VALUES (
+    :manga_id, :added_at, :notify_new_chapters, :auto_download,
+    COALESCE((SELECT known_chapter_count FROM library_entry WHERE manga_id = :manga_id), 0),
+    COALESCE((SELECT new_chapters_count FROM library_entry WHERE manga_id = :manga_id), 0)
+);
 
 removeFromLibrary:
 DELETE FROM library_entry WHERE manga_id = ?;
+
+updateChapterCheckResult:
+UPDATE library_entry SET known_chapter_count = ?, new_chapters_count = ? WHERE manga_id = ?;
+
+selectKnownChapterCount:
+SELECT known_chapter_count FROM library_entry WHERE manga_id = ?;
+
+markNewChaptersSeen:
+UPDATE library_entry SET new_chapters_count = 0 WHERE manga_id = ?;
 
 -- Requête réactive principale de l'écran Bibliothèque (07_Database.md §4).
 -- Exposée côté Kotlin sous forme de Flow<List<MangaWithLibraryInfo>> via les
 -- extensions coroutines de SQLDelight (asFlow().mapToList()).
 observeLibrary:
-SELECT manga.*, library_entry.added_at
+SELECT manga.*, library_entry.added_at, library_entry.new_chapters_count
 FROM manga
 JOIN library_entry ON manga.id = library_entry.manga_id
 ORDER BY library_entry.added_at DESC;

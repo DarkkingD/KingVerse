@@ -31,3 +31,14 @@ DELETE FROM download_task WHERE id = ?;
 
 selectAll:
 SELECT * FROM download_task;
+
+-- Nettoyage auto des téléchargements lus (US-D3, 05_Downloads.md) : tâches terminées
+-- dont le chapitre associé est marqué lu (manga_chapter.is_read, voir MangaChapter.sq)
+-- et mises en file il y a plus de :cutoff (epoch millis). `created_at` sert de proxy à
+-- "téléchargé depuis" faute d'un timestamp de complétion dédié dans le schéma actuel.
+selectCleanupCandidates:
+SELECT download_task.* FROM download_task
+JOIN manga_chapter ON manga_chapter.id = download_task.chapter_id
+WHERE download_task.status = 'COMPLETED'
+  AND manga_chapter.is_read = 1
+  AND download_task.created_at < :cutoff;

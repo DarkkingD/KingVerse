@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -12,6 +14,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -27,6 +30,8 @@ import dev.kingverse.core.ui.components.EmptyState
 import dev.kingverse.core.ui.components.ErrorState
 import dev.kingverse.core.ui.components.MangaCard
 import dev.kingverse.domain.library.LibraryEntry
+import dev.kingverse.domain.library.LibrarySortOrder
+import dev.kingverse.domain.library.MangaStatus
 
 /**
  * Écran Bibliothèque — livrable de Phase 0 (13_Roadmap.md §2) : affiche un état vide
@@ -66,6 +71,12 @@ fun LibraryScreen(
             TopAppBar(
                 title = { Text("Bibliothèque") },
                 actions = {
+                    // US-B3 : vérification manuelle des nouveaux chapitres, toujours
+                    // visible (pas seulement showTopBarActions) — action, pas un point
+                    // de navigation dupliqué par la sidebar Desktop.
+                    TextButton(onClick = { viewModel.onEvent(LibraryEvent.CheckForNewChapters) }) {
+                        Text("Vérifier les nouveaux chapitres")
+                    }
                     if (showTopBarActions) {
                         TextButton(onClick = onOpenSearch) { Text("Recherche") }
                         TextButton(onClick = onOpenCollections) { Text("Collections") }
@@ -99,11 +110,14 @@ fun LibraryScreen(
                     onAddDemoMangaToLibrary = onAddDemoMangaToLibrary,
                 )
                 is LibraryUiState.Error -> ErrorState(message = "Une erreur est survenue (${current.type})")
-                is LibraryUiState.Content -> LibraryGrid(
-                    entries = current.entries,
-                    onEvent = viewModel::onEvent,
-                    onOpenSeries = onOpenSeries,
-                )
+                is LibraryUiState.Content -> Column(modifier = Modifier.fillMaxSize()) {
+                    LibraryFilterRow(sortOrder = current.sortOrder, selectedStatuses = current.filter.statuses, onEvent = viewModel::onEvent)
+                    LibraryGrid(
+                        entries = current.entries,
+                        onEvent = viewModel::onEvent,
+                        onOpenSeries = onOpenSeries,
+                    )
+                }
             }
         }
     }
@@ -141,6 +155,53 @@ private fun EmptyLibraryContent(
 }
 
 /**
+ * Tri + filtre par statut (US-B4). Puces simples (pas de `LazyRow`) : le nombre de
+ * puces est fixe et petit (3 tris + au plus 4 statuts), inutile d'introduire une liste
+ * paresseuse pour ça — même choix que `SourceFilterRow` dans `feature-search`.
+ */
+@Composable
+private fun LibraryFilterRow(
+    sortOrder: LibrarySortOrder,
+    selectedStatuses: Set<MangaStatus>,
+    onEvent: (LibraryEvent) -> Unit,
+) {
+    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = sortOrder == LibrarySortOrder.TITLE_ASC,
+                onClick = { onEvent(LibraryEvent.ChangeSortOrder(LibrarySortOrder.TITLE_ASC)) },
+                label = { Text("A-Z") },
+            )
+            FilterChip(
+                selected = sortOrder == LibrarySortOrder.RECENTLY_ADDED,
+                onClick = { onEvent(LibraryEvent.ChangeSortOrder(LibrarySortOrder.RECENTLY_ADDED)) },
+                label = { Text("Récemment ajouté") },
+            )
+            FilterChip(
+                selected = sortOrder == LibrarySortOrder.STATUS,
+                onClick = { onEvent(LibraryEvent.ChangeSortOrder(LibrarySortOrder.STATUS)) },
+                label = { Text("Statut") },
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+            statusFilterLabels.forEach { (status, label) ->
+                FilterChip(
+                    selected = status in selectedStatuses,
+                    onClick = { onEvent(LibraryEvent.ToggleStatusFilter(status)) },
+                    label = { Text(label) },
+                )
+            }
+        }
+    }
+}
+
+private val statusFilterLabels = listOf(
+    MangaStatus.ONGOING to "En cours",
+    MangaStatus.COMPLETED to "Terminé",
+    MangaStatus.HIATUS to "En pause",
+)
+
+/**
  * Grille de couvertures (03_UI_UX.md §3.1 : "mobile : 3 colonnes, desktop : adaptatif
  * selon largeur"). [GridCells.Adaptive] couvre les deux cas avec une seule déclaration :
  * une largeur minimale de carte de 120dp donne ~3 colonnes en portrait mobile et
@@ -162,6 +223,7 @@ private fun LibraryGrid(
         items(entries, key = { it.manga.id }) { entry ->
             MangaCard(
                 title = entry.manga.title,
+                unreadCount = entry.newChaptersCount,
                 coverUrl = entry.manga.coverUrl,
                 onClick = {
                     onEvent(LibraryEvent.OpenSeries(entry.manga.id))

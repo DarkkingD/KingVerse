@@ -54,6 +54,10 @@ class DownloadLocalDataSource(
     fun delete(taskId: String) {
         database.downloadTaskQueries.deleteById(taskId)
     }
+
+    /** Tâches COMPLETED dont le chapitre est lu, en file depuis avant [cutoffMillis] (US-D3). */
+    fun selectCleanupCandidates(cutoffMillis: Long): List<DownloadTask> =
+        database.downloadTaskQueries.selectCleanupCandidates(cutoffMillis).executeAsList().map { it.toDownloadTask() }
 }
 
 private fun errorToDbString(error: DownloadError): String = when (error) {

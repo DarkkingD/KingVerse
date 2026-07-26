@@ -19,6 +19,9 @@ private class FakeMangaRepository(
         error("not used in this test")
     override suspend fun addToLibrary(manga: Manga): KvResult<Unit> = KvResult.Success(Unit)
     override suspend fun removeFromLibrary(mangaId: String): KvResult<Unit> = KvResult.Success(Unit)
+    override suspend fun checkForNewChapters(mangaId: String, sourceId: String, remoteSeriesId: String): KvResult<Int> =
+        error("not used in this test")
+    override suspend fun markNewChaptersSeen(mangaId: String): KvResult<Unit> = error("not used in this test")
 }
 
 private fun sampleManga(id: String) = Manga(

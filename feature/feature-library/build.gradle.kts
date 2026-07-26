@@ -1,5 +1,4 @@
 // Module feature-library — UI Compose de la Bibliothèque (presentation layer).
-// Ne dépend que de domain-library et core-ui (02_Architecture.md §2).
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.composeMultiplatform)
@@ -18,6 +17,10 @@ kotlin {
             implementation(project(":core:core-common"))
             implementation(project(":core:core-ui"))
             implementation(project(":domain:domain-library"))
+            // Fiche série (Route.SeriesDetail) : liste de chapitres réels d'une série déjà
+            // en bibliothèque — même pattern de dépendance cross-domaine que feature-search
+            // vers domain-library (AddToLibraryUseCase).
+            implementation(project(":domain:domain-reader"))
             implementation(compose.runtime)
             implementation(compose.foundation)
             implementation(compose.material3)

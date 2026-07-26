@@ -25,7 +25,7 @@ val readerFeatureModule = module {
     // une NoDefinitionFoundException dès le premier clic sur "Importer un fichier",
     // faisant planter l'app (aucun binding Koin trouvé pour ce type).
     factory<ImportLocalFileUseCase> { ImportLocalFileUseCase(get()) }
-    factory { (chapterId: String, scope: CoroutineScope) ->
+    factory { (chapterId: String, nextChapterId: String?, scope: CoroutineScope) ->
         ReaderViewModel(
             chapterId = chapterId,
             getChapterPages = get(),
@@ -35,6 +35,7 @@ val readerFeatureModule = module {
             repository = get(),
             observeReadingSettings = get(),
             scope = scope,
+            nextChapterId = nextChapterId,
         )
     }
 }

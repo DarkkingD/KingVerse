@@ -2,9 +2,11 @@ package dev.kingverse.data.library
 
 import dev.kingverse.core.common.KvError
 import dev.kingverse.core.common.KvResult
+import dev.kingverse.data.extension.ExtensionRegistry
 import dev.kingverse.domain.library.LibraryEntry
 import dev.kingverse.domain.library.Manga
 import dev.kingverse.domain.library.MangaRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 class MangaRepositoryImpl(
     private val localDataSource: MangaLocalDataSource,
     private val extensionGateway: ExtensionGateway,
+    private val extensionRegistry: ExtensionRegistry,
 ) : MangaRepository {
 
     override fun observeLibrary(): Flow<List<LibraryEntry>> =
@@ -51,5 +54,39 @@ class MangaRepositoryImpl(
             KvResult.Success(Unit)
         } catch (t: Throwable) {
             KvResult.Failure(KvError.StorageError(message = t.message ?: "Failed to remove from library", cause = t))
+        }
+
+    override suspend fun checkForNewChapters(mangaId: String, sourceId: String, remoteSeriesId: String): KvResult<Int> {
+        val source = extensionRegistry.get(sourceId)
+            ?: return KvResult.Failure(
+                KvError.ExtensionError(message = "Extension introuvable ou désactivée : $sourceId", extensionId = sourceId),
+            )
+        return try {
+            val remoteChapterCount = source.getChapterList(remoteSeriesId).size
+            val previouslyKnown = localDataSource.selectKnownChapterCount(mangaId)
+            val newChapters = (remoteChapterCount - previouslyKnown).coerceAtLeast(0)
+            if (newChapters > 0) {
+                localDataSource.updateChapterCheckResult(mangaId, knownChapterCount = remoteChapterCount, newChaptersCount = newChapters)
+            }
+            KvResult.Success(newChapters)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            KvResult.Failure(
+                KvError.ExtensionError(
+                    message = t.message ?: "Échec de la vérification des nouveaux chapitres",
+                    extensionId = sourceId,
+                    cause = t,
+                ),
+            )
+        }
+    }
+
+    override suspend fun markNewChaptersSeen(mangaId: String): KvResult<Unit> =
+        try {
+            localDataSource.markNewChaptersSeen(mangaId)
+            KvResult.Success(Unit)
+        } catch (t: Throwable) {
+            KvResult.Failure(KvError.StorageError(message = t.message ?: "Failed to mark new chapters as seen", cause = t))
         }
 }

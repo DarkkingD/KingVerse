@@ -41,6 +41,8 @@ class ReaderSettingsLocalDataSource(
             preload_ahead = settings.preloadAhead.toLong(),
             preload_behind = settings.preloadBehind.toLong(),
             theme_mode = settings.themeMode.name,
+            cleanup_after_days = settings.cleanupAfterDays.toLong(),
+            font_scale = settings.fontScale.toDouble(),
         )
     }
 }
@@ -56,4 +58,6 @@ private fun dev.kingverse.core.database.Reader_settings.toReadingSettings(): Rea
         preloadAhead = preload_ahead.toInt(),
         preloadBehind = preload_behind.toInt(),
         themeMode = runCatching { AppThemeMode.valueOf(theme_mode) }.getOrDefault(AppThemeMode.DARK),
+        cleanupAfterDays = cleanup_after_days.toInt(),
+        fontScale = font_scale.toFloat(),
     )

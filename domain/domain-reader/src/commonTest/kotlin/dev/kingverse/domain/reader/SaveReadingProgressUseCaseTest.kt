@@ -11,6 +11,7 @@ import kotlin.test.assertTrue
 private class RecordingReaderRepository : ReaderRepository {
     var markedAsRead: String? = null
 
+    override suspend fun getChapterList(mangaId: String, sourceId: String, remoteSeriesId: String): KvResult<List<ReaderChapter>> = error("unused")
     override suspend fun getChapter(chapterId: String): KvResult<ReaderChapter> = error("unused")
     override suspend fun getPages(chapterId: String): KvResult<List<ChapterPage>> = error("unused")
     override fun observeProgress(chapterId: String): Flow<ReadingProgress?> = flowOf(null)

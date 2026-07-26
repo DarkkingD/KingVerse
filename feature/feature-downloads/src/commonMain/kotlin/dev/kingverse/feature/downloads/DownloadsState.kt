@@ -13,4 +13,6 @@ sealed interface DownloadsEvent {
     data class Pause(val taskId: String) : DownloadsEvent
     data class Resume(val taskId: String) : DownloadsEvent
     data class Cancel(val taskId: String) : DownloadsEvent
+    /** Déclenchement manuel du nettoyage des téléchargements lus (US-D3). */
+    data object CleanupReadDownloads : DownloadsEvent
 }

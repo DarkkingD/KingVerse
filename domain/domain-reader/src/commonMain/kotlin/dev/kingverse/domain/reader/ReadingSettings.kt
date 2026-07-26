@@ -38,4 +38,18 @@ data class ReadingSettings(
     val preloadAhead: Int = 2,
     val preloadBehind: Int = 1,
     val themeMode: AppThemeMode = AppThemeMode.DARK,
+    /**
+     * Nettoyage automatique des téléchargements lus (US-D3, 05_Downloads.md) : un
+     * chapitre téléchargé et marqué lu depuis plus de [cleanupAfterDays] jours est
+     * supprimé de la file au prochain lancement de l'app. `0` désactive le nettoyage.
+     * Rattaché à `ReadingSettings`/`reader_settings` par le même pragmatisme que
+     * [themeMode] plutôt qu'une nouvelle table pour un seul champ.
+     */
+    val cleanupAfterDays: Int = 30,
+    /**
+     * Taille de police de toute l'interface (accessibilité, 01_PRD.md §5 : "taille de
+     * police ajustable"), appliquée par [dev.kingverse.core.ui.theme.KingVerseTheme] —
+     * `1.0` = taille par défaut du thème.
+     */
+    val fontScale: Float = 1f,
 )

@@ -58,4 +58,29 @@ class GroupSearchResultsUseCaseTest {
     fun `empty input produces empty output`() {
         assertEquals(emptyList(), useCase(emptyList()))
     }
+
+    @Test
+    fun `hits with a typo variant of the same title are grouped by similarity`() {
+        val result = useCase(
+            listOf(
+                hit(sourceId = "src-a", title = "Solo Leveling"),
+                hit(sourceId = "src-b", title = "Solo Leveing"),
+            ),
+        )
+
+        assertEquals(1, result.size)
+        assertEquals(2, result.single().matches.size)
+    }
+
+    @Test
+    fun `unrelated short titles are not merged by the similarity pass`() {
+        val result = useCase(
+            listOf(
+                hit(sourceId = "src-a", title = "One"),
+                hit(sourceId = "src-a", title = "Two"),
+            ),
+        )
+
+        assertEquals(2, result.size)
+    }
 }

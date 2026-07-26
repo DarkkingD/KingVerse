@@ -1,0 +1,6 @@
+-- Migration v7 -> v8 : ajout des colonnes known_chapter_count/new_chapters_count à
+-- library_entry (badge "nouveaux chapitres", US-B3, 01_PRD.md). Même mécanisme que
+-- 2.sqm/6.sqm : sans cette migration, une base existante planterait avec "no such
+-- column" au premier accès à la Bibliothèque.
+ALTER TABLE library_entry ADD COLUMN known_chapter_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE library_entry ADD COLUMN new_chapters_count INTEGER NOT NULL DEFAULT 0;

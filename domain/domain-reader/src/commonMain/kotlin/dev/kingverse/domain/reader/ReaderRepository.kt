@@ -10,6 +10,15 @@ import kotlinx.coroutines.flow.Flow
  */
 interface ReaderRepository {
 
+    /**
+     * Liste ordonnée des chapitres d'une série, récupérée en direct depuis son extension
+     * d'origine (Phase 2, 13_Roadmap.md §3-4). [sourceId]/[remoteSeriesId] sont les mêmes
+     * identifiants distants que ceux portés par `Manga.sourceId`/`Manga.remoteId`
+     * (`domain-library`, non référencé ici pour ne pas coupler les deux domaines) ;
+     * [mangaId] est reporté tel quel sur chaque [ReaderChapter] retourné.
+     */
+    suspend fun getChapterList(mangaId: String, sourceId: String, remoteSeriesId: String): KvResult<List<ReaderChapter>>
+
     /** Métadonnées du chapitre (nombre de pages, titre...). */
     suspend fun getChapter(chapterId: String): KvResult<ReaderChapter>
 

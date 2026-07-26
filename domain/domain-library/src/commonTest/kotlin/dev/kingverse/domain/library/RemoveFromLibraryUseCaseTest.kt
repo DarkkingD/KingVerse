@@ -20,6 +20,10 @@ private class RemovalRecordingMangaRepository : MangaRepository {
         removed += mangaId
         return KvResult.Success(Unit)
     }
+
+    override suspend fun checkForNewChapters(mangaId: String, sourceId: String, remoteSeriesId: String): KvResult<Int> =
+        error("not used in this test")
+    override suspend fun markNewChaptersSeen(mangaId: String): KvResult<Unit> = error("not used in this test")
 }
 
 class RemoveFromLibraryUseCaseTest {

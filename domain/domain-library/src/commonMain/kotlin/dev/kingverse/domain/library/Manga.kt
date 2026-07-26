@@ -26,4 +26,6 @@ data class LibraryEntry(
     val addedAt: Long,
     val notifyNewChapters: Boolean = true,
     val autoDownload: Boolean = false,
+    /** Badge "nouveaux chapitres" (US-B3) — voir [CheckForNewChaptersUseCase]. */
+    val newChaptersCount: Int = 0,
 )

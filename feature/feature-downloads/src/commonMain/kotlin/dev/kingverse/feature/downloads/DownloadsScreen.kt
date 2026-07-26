@@ -48,6 +48,15 @@ fun DownloadsScreen(viewModel: DownloadsViewModel, modifier: Modifier = Modifier
                         Icon(Icons.Filled.ArrowBack, contentDescription = "Retour")
                     }
                 },
+                actions = {
+                    // US-D3 : nettoyage manuel des chapitres lus, en plus du nettoyage
+                    // périodique automatique (voir DownloadsViewModel.onEvent). Respecte
+                    // le même seuil "jours" que celui réglé dans Paramètres — pas d'effet
+                    // si l'utilisateur a choisi "Jamais".
+                    TextButton(onClick = { viewModel.onEvent(DownloadsEvent.CleanupReadDownloads) }) {
+                        Text("Nettoyer les chapitres lus")
+                    }
+                },
             )
         },
         modifier = modifier,

@@ -44,3 +44,12 @@ class CancelDownloadUseCase(private val repository: DownloadRepository) {
 class RecoverOrphanedDownloadsUseCase(private val repository: DownloadRepository) {
     suspend operator fun invoke(): KvResult<Unit> = repository.recoverOrphanedTasks()
 }
+
+/**
+ * Déclenche le nettoyage des téléchargements lus (US-D3) — appelé au démarrage avec la
+ * valeur persistée de `ReadingSettings.cleanupAfterDays`, et disponible comme action
+ * manuelle depuis l'écran Téléchargements.
+ */
+class CleanupReadDownloadsUseCase(private val repository: DownloadRepository) {
+    suspend operator fun invoke(retentionDays: Int): KvResult<Int> = repository.cleanupReadDownloads(retentionDays)
+}
