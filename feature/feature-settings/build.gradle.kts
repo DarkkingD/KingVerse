@@ -23,6 +23,13 @@ kotlin {
             implementation(compose.ui)
             implementation(libs.koin.core)
         }
+        val desktopTest by getting {
+            dependencies {
+                implementation(kotlin("test"))
+                implementation(compose.desktop.currentOs)
+                implementation(compose.desktop.uiTestJUnit4)
+            }
+        }
     }
 }
 
