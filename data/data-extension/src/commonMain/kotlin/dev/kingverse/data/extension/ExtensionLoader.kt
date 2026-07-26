@@ -6,8 +6,11 @@ import dev.kingverse.domain.extension.Extension
 import dev.kingverse.domain.extension.ExtensionStatus
 import dev.kingverse.domain.extension.SignatureVerificationResult
 import dev.kingverse.domain.extension.VerifyUpdateKeyPinningUseCase
+import dev.kingverse.extensionsdk.ContentSource
 import dev.kingverse.extensionsdk.ExtensionManifest
+import dev.kingverse.extensionsdk.HttpResponse
 import dev.kingverse.extensionsdk.Permission
+import dev.kingverse.extensionsdk.SourceHttpClient
 
 /**
  * Charge une extension dans le sandbox (06_Extensions.md §6) :
@@ -33,6 +36,15 @@ class ExtensionLoader(
     private val checkApiVersionCompatibility: CheckApiVersionCompatibilityUseCase,
     private val signatureVerifier: PackageSignatureVerifier = PackageSignatureVerifier(),
     private val verifyUpdateKeyPinning: VerifyUpdateKeyPinningUseCase = VerifyUpdateKeyPinningUseCase(),
+    // Fetch réseau réel utilisé par toute extension (bundlée, catalogue ou installée
+    // manuellement). Par défaut un stub sans le moindre I/O — comportement historique
+    // conservé pour les tests et les extensions de démonstration internes (dont la réponse
+    // est de toute façon ignorée, voir ReferenceContentSource) ; `ExtensionDataModule`
+    // fournit `ExtensionHttpClient::fetch` (core-network, Ktor) en production, seul point
+    // par lequel une extension tierce installée manuellement peut effectivement atteindre
+    // un serveur distant.
+    private val httpFetch: suspend (url: String, headers: Map<String, String>) -> HttpResponse =
+        { _, _ -> HttpResponse(statusCode = 0, body = "") },
 ) {
 
     /**
@@ -48,44 +60,54 @@ class ExtensionLoader(
             apiVersion = dev.kingverse.extensionsdk.ExtensionSdk.HOST_API_VERSION,
             permissions = setOf(Permission.NETWORK, Permission.STORAGE_CACHE_ONLY),
         )
+        return buildAndRegister(manifest) { httpClient -> ReferenceContentSource(httpClient) }
+    }
 
-        return when (val compatibility = checkApiVersionCompatibility(manifest.apiVersion)) {
-            is ApiVersionCompatibility.Incompatible -> {
-                Extension(
-                    id = manifest.id,
-                    name = manifest.name,
-                    version = manifest.version,
-                    apiVersion = manifest.apiVersion,
-                    permissions = manifest.permissions,
-                    status = ExtensionStatus.ERROR,
-                )
-            }
-            ApiVersionCompatibility.Compatible -> {
-                val permissionGate = PermissionGate(mapOf(manifest.id to manifest.permissions))
-                val rateLimiter = RateLimiter(maxRequestsPerWindow = RATE_LIMIT_PER_WINDOW, windowDurationMillis = RATE_LIMIT_WINDOW_MS)
-                val httpClient = HostSourceHttpClient(
-                    extensionId = manifest.id,
-                    permissionGate = permissionGate,
-                    rateLimiter = rateLimiter,
-                    nowProvider = { System.currentTimeMillis() },
-                    delegate = { url, _ ->
-                        // Phase 1 : pas de fetch réseau réel, l'extension de référence
-                        // répond exclusivement depuis ses fixtures internes.
-                        dev.kingverse.extensionsdk.HttpResponse(statusCode = 200, body = "{}")
-                    },
-                )
-                val source = ReferenceContentSource(httpClient)
-                registry.register(source)
+    /**
+     * Charge et enregistre une extension provenant du catalogue (06_Extensions.md §6, §8) —
+     * même pipeline de sandboxing (permission gating, rate limiting) que l'extension
+     * bundlée, appelé une fois la signature du package déjà vérifiée avec succès par
+     * [ExtensionCatalogRepositoryImpl] (vérification de signature séparée du chargement
+     * en sandbox, cf. `installFromRepository`).
+     */
+    fun loadFromCatalog(manifest: ExtensionManifest, contentSourceFactory: (SourceHttpClient) -> ContentSource): Extension =
+        buildAndRegister(manifest, contentSourceFactory)
 
-                Extension(
-                    id = manifest.id,
-                    name = manifest.name,
-                    version = manifest.version,
-                    apiVersion = manifest.apiVersion,
-                    permissions = manifest.permissions,
-                    status = ExtensionStatus.ACTIVE,
-                )
-            }
+    private fun buildAndRegister(
+        manifest: ExtensionManifest,
+        contentSourceFactory: (SourceHttpClient) -> ContentSource,
+    ): Extension = when (checkApiVersionCompatibility(manifest.apiVersion)) {
+        is ApiVersionCompatibility.Incompatible -> {
+            Extension(
+                id = manifest.id,
+                name = manifest.name,
+                version = manifest.version,
+                apiVersion = manifest.apiVersion,
+                permissions = manifest.permissions,
+                status = ExtensionStatus.ERROR,
+            )
+        }
+        ApiVersionCompatibility.Compatible -> {
+            val permissionGate = PermissionGate(mapOf(manifest.id to manifest.permissions))
+            val rateLimiter = RateLimiter(maxRequestsPerWindow = RATE_LIMIT_PER_WINDOW, windowDurationMillis = RATE_LIMIT_WINDOW_MS)
+            val httpClient = HostSourceHttpClient(
+                extensionId = manifest.id,
+                permissionGate = permissionGate,
+                rateLimiter = rateLimiter,
+                nowProvider = { System.currentTimeMillis() },
+                delegate = httpFetch,
+            )
+            val source = contentSourceFactory(httpClient)
+            registry.register(source)
+
+            Extension(
+                id = manifest.id,
+                name = manifest.name,
+                version = manifest.version,
+                apiVersion = manifest.apiVersion,
+                permissions = manifest.permissions,
+                status = ExtensionStatus.ACTIVE,
+            )
         }
     }
 

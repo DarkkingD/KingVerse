@@ -2,6 +2,7 @@ package dev.kingverse.feature.reader
 
 import dev.kingverse.domain.reader.ComputePreloadWindowUseCase
 import dev.kingverse.domain.reader.GetChapterPagesUseCase
+import dev.kingverse.domain.reader.ImportLocalFileUseCase
 import dev.kingverse.domain.reader.ObserveReadingSettingsUseCase
 import dev.kingverse.domain.reader.SaveReadingProgressUseCase
 import dev.kingverse.domain.reader.UpdateReadingSettingsUseCase
@@ -15,11 +16,15 @@ import org.koin.dsl.module
  * `feature-settings`, qui les édite.
  */
 val readerFeatureModule = module {
-    factory { GetChapterPagesUseCase(get()) }
-    factory { SaveReadingProgressUseCase(get()) }
-    factory { ComputePreloadWindowUseCase() }
-    factory { ObserveReadingSettingsUseCase(get()) }
-    factory { UpdateReadingSettingsUseCase(get()) }
+    factory<GetChapterPagesUseCase> { GetChapterPagesUseCase(get()) }
+    factory<SaveReadingProgressUseCase> { SaveReadingProgressUseCase(get()) }
+    factory<ComputePreloadWindowUseCase> { ComputePreloadWindowUseCase() }
+    factory<ObserveReadingSettingsUseCase> { ObserveReadingSettingsUseCase(get()) }
+    factory<UpdateReadingSettingsUseCase> { UpdateReadingSettingsUseCase(get()) }
+    // Manquait dans le round précédent : koinGet<ImportLocalFileUseCase>() levait donc
+    // une NoDefinitionFoundException dès le premier clic sur "Importer un fichier",
+    // faisant planter l'app (aucun binding Koin trouvé pour ce type).
+    factory<ImportLocalFileUseCase> { ImportLocalFileUseCase(get()) }
     factory { (chapterId: String, scope: CoroutineScope) ->
         ReaderViewModel(
             chapterId = chapterId,

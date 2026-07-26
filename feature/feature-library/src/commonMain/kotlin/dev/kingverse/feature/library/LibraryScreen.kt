@@ -1,16 +1,17 @@
 package dev.kingverse.feature.library
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -22,6 +23,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.kingverse.core.ui.components.EmptyState
+import dev.kingverse.core.ui.components.ErrorState
+import dev.kingverse.core.ui.components.MangaCard
 import dev.kingverse.domain.library.LibraryEntry
 
 /**
@@ -46,6 +50,11 @@ fun LibraryScreen(
     onOpenDownloads: () -> Unit = {},
     onOpenCollections: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onOpenSearch: () -> Unit = {},
+    /** Import d'un fichier local (CBZ/CBR/PDF, 04_Reader.md) — toujours visible, y compris
+     * sur Desktop où la sidebar remplace la barre du haut (contrairement aux actions
+     * ci-dessus, ce n'est pas un point de navigation dupliqué par la sidebar). */
+    onImportLocalFile: () -> Unit = {},
     /** À `false` sur Desktop : la sidebar persistante (03_UI_UX.md §4) remplace déjà
      * ces boutons de navigation, les dupliquer dans la barre du haut serait confus. */
     showTopBarActions: Boolean = true,
@@ -58,6 +67,7 @@ fun LibraryScreen(
                 title = { Text("Bibliothèque") },
                 actions = {
                     if (showTopBarActions) {
+                        TextButton(onClick = onOpenSearch) { Text("Recherche") }
                         TextButton(onClick = onOpenCollections) { Text("Collections") }
                         TextButton(onClick = onOpenDownloads) { Text("Téléchargements") }
                         TextButton(onClick = onOpenExtensions) { Text("Extensions") }
@@ -65,6 +75,14 @@ fun LibraryScreen(
                     }
                 },
             )
+        },
+        floatingActionButton = {
+            // Import de fichier local (CBZ/CBR/PDF) — persistant, indépendant de
+            // showTopBarActions : c'est une action, pas un point de navigation dupliqué
+            // par la sidebar Desktop.
+            ExtendedFloatingActionButton(onClick = onImportLocalFile) {
+                Text("Importer un fichier")
+            }
         },
         modifier = modifier,
     ) { padding ->
@@ -80,7 +98,7 @@ fun LibraryScreen(
                     onEnqueueDemoDownload = onEnqueueDemoDownload,
                     onAddDemoMangaToLibrary = onAddDemoMangaToLibrary,
                 )
-                is LibraryUiState.Error -> Text("Une erreur est survenue (${current.type})")
+                is LibraryUiState.Error -> ErrorState(message = "Une erreur est survenue (${current.type})")
                 is LibraryUiState.Content -> LibraryGrid(
                     entries = current.entries,
                     onEvent = viewModel::onEvent,
@@ -98,42 +116,57 @@ private fun EmptyLibraryContent(
     onEnqueueDemoDownload: () -> Unit,
     onAddDemoMangaToLibrary: () -> Unit,
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text(message, style = MaterialTheme.typography.bodyLarge)
-        // Démonstration du moteur de lecture, du téléchargement et de la bibliothèque
-        // tant qu'aucune extension réelle ne l'alimente (Phase 2, voir 13_Roadmap.md §3-4).
-        OutlinedButton(onClick = onAddDemoMangaToLibrary) {
-            Text("Ajouter la série de démonstration à la bibliothèque")
-        }
-        OutlinedButton(onClick = onOpenDemoReader) {
-            Text("Ouvrir le chapitre de démonstration")
-        }
-        OutlinedButton(onClick = onEnqueueDemoDownload) {
-            Text("Télécharger le chapitre de démonstration")
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // État vide standard du design system (03_UI_UX.md §2.2/§6) — le message
+        // provient du ViewModel, ce composant reste générique.
+        EmptyState(message = message)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Démonstration du moteur de lecture, du téléchargement et de la
+            // bibliothèque tant qu'aucune extension réelle ne l'alimente
+            // (Phase 2, voir 13_Roadmap.md §3-4).
+            OutlinedButton(onClick = onAddDemoMangaToLibrary) {
+                Text("Ajouter la série de démonstration à la bibliothèque")
+            }
+            OutlinedButton(onClick = onOpenDemoReader) {
+                Text("Ouvrir le chapitre de démonstration")
+            }
+            OutlinedButton(onClick = onEnqueueDemoDownload) {
+                Text("Télécharger le chapitre de démonstration")
+            }
         }
     }
 }
 
+/**
+ * Grille de couvertures (03_UI_UX.md §3.1 : "mobile : 3 colonnes, desktop : adaptatif
+ * selon largeur"). [GridCells.Adaptive] couvre les deux cas avec une seule déclaration :
+ * une largeur minimale de carte de 120dp donne ~3 colonnes en portrait mobile et
+ * davantage sur un écran desktop large, sans code spécifique par plateforme.
+ */
 @Composable
 private fun LibraryGrid(
     entries: List<LibraryEntry>,
     onEvent: (LibraryEvent) -> Unit,
     onOpenSeries: (String) -> Unit,
 ) {
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 120.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         items(entries, key = { it.manga.id }) { entry ->
-            Text(
-                text = entry.manga.title,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier
-                    .padding(vertical = 8.dp)
-                    .clickable {
-                        onEvent(LibraryEvent.OpenSeries(entry.manga.id))
-                        onOpenSeries(entry.manga.id)
-                    },
+            MangaCard(
+                title = entry.manga.title,
+                coverUrl = entry.manga.coverUrl,
+                onClick = {
+                    onEvent(LibraryEvent.OpenSeries(entry.manga.id))
+                    onOpenSeries(entry.manga.id)
+                },
             )
         }
     }

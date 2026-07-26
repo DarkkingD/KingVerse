@@ -32,3 +32,15 @@ class ResumeDownloadUseCase(private val repository: DownloadRepository) {
 class CancelDownloadUseCase(private val repository: DownloadRepository) {
     suspend operator fun invoke(taskId: String): KvResult<Unit> = repository.cancel(taskId)
 }
+
+/**
+ * Déclenche le recouvrement des tâches au démarrage de l'app (05_Downloads.md §9) — à
+ * appeler une fois au lancement (`KoinBootstrap.kt`/`Main.kt`), avant que l'utilisateur
+ * ait pu rouvrir l'écran Téléchargements. À ne pas confondre avec
+ * [RecoverOrphanedTasksUseCase] (règle pure RUNNING→QUEUED, appelée en interne par
+ * `DownloadRepositoryImpl`) : celui-ci est le point d'entrée côté application qui
+ * déclenche aussi la reprise effective des tâches désormais QUEUED.
+ */
+class RecoverOrphanedDownloadsUseCase(private val repository: DownloadRepository) {
+    suspend operator fun invoke(): KvResult<Unit> = repository.recoverOrphanedTasks()
+}

@@ -1,6 +1,10 @@
 -- Paramètres de lecture persistés (04_Reader.md §8, US-F2 de 01_PRD.md : "mêmes
 -- réglages" partagés entre Android et Desktop via la même base SQLDelight).
 -- Une seule ligne ("default") tant qu'il n'existe pas de profils multiples.
+--
+-- theme_mode : ajouté pour le thème visuel de l'app (DARK/LIGHT, 03_UI_UX.md §1.4) —
+-- rattaché ici par pragmatisme plutôt que dans une table dédiée, voir le KDoc
+-- d'AppThemeMode dans domain-reader.
 CREATE TABLE reader_settings (
     id TEXT NOT NULL PRIMARY KEY,
     mode TEXT NOT NULL,
@@ -10,19 +14,20 @@ CREATE TABLE reader_settings (
     webtoon_spacing_dp INTEGER NOT NULL,
     color_filter TEXT NOT NULL,
     preload_ahead INTEGER NOT NULL,
-    preload_behind INTEGER NOT NULL
+    preload_behind INTEGER NOT NULL,
+    theme_mode TEXT NOT NULL DEFAULT 'DARK'
 );
 
 -- Ligne par défaut pré-remplie dès la création de la table (nouvelle installation),
--- pour que selectDefault ne retourne jamais aucune ligne (voir aussi 1.sqm pour le
+-- pour que selectDefault ne retourne jamais aucune ligne (voir aussi 1.sqm/2.sqm pour le
 -- même effet lors d'une mise à jour d'une base existante). Valeurs alignées sur les
 -- défauts de ReadingSettings côté Kotlin (domain-reader).
-INSERT OR IGNORE INTO reader_settings(id, mode, direction, fit_mode, double_page, webtoon_spacing_dp, color_filter, preload_ahead, preload_behind)
-VALUES ('default', 'PAGE', 'RTL', 'FIT_WIDTH', 'AUTO', 0, 'NONE', 2, 1);
+INSERT OR IGNORE INTO reader_settings(id, mode, direction, fit_mode, double_page, webtoon_spacing_dp, color_filter, preload_ahead, preload_behind, theme_mode)
+VALUES ('default', 'PAGE', 'RTL', 'FIT_WIDTH', 'AUTO', 0, 'NONE', 2, 1, 'DARK');
 
 selectDefault:
 SELECT * FROM reader_settings WHERE id = 'default';
 
 upsert:
-INSERT OR REPLACE INTO reader_settings(id, mode, direction, fit_mode, double_page, webtoon_spacing_dp, color_filter, preload_ahead, preload_behind)
-VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO reader_settings(id, mode, direction, fit_mode, double_page, webtoon_spacing_dp, color_filter, preload_ahead, preload_behind, theme_mode)
+VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?, ?);

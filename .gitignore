@@ -4,3 +4,8 @@ build/
 .idea/
 local.properties
 .kotlin/
+
+# Signature de release (voir keystore.properties.example) — jamais commité.
+keystore.properties
+*.jks
+*.keystore

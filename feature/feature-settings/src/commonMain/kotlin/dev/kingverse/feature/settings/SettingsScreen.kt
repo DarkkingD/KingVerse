@@ -24,6 +24,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.kingverse.domain.reader.AppThemeMode
 import dev.kingverse.domain.reader.ColorFilter
 import dev.kingverse.domain.reader.DoublePageMode
 import dev.kingverse.domain.reader.FitMode
@@ -69,6 +70,18 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier, 
 @Composable
 private fun SettingsContent(settings: ReadingSettings, viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
     LazyColumn(modifier = modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        item {
+            // Thème visuel de l'app (03_UI_UX.md §1.4) — placé en premier, distinct des
+            // préférences de lecture ci-dessous (mode/sens/ajustement...) même s'il
+            // partage la même ligne persistée par pragmatisme (voir AppThemeMode).
+            SettingsChoiceRow(
+                label = "Thème",
+                options = AppThemeMode.entries,
+                selected = settings.themeMode,
+                labelFor = { it.label() },
+                onSelect = viewModel::setThemeMode,
+            )
+        }
         item {
             SettingsChoiceRow(
                 label = "Mode de lecture",
@@ -170,6 +183,11 @@ private fun PreloadStepper(label: String, value: Int, onValueChange: (Int) -> Un
             IconButton(onClick = { onValueChange(value + 1) }, enabled = value < 5) { Text("+") }
         }
     }
+}
+
+private fun AppThemeMode.label(): String = when (this) {
+    AppThemeMode.DARK -> "Sombre"
+    AppThemeMode.LIGHT -> "Clair"
 }
 
 private fun ReadingMode.label(): String = when (this) {

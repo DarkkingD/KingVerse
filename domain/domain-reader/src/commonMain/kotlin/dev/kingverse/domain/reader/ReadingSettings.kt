@@ -16,6 +16,14 @@ enum class DoublePageMode { AUTO, ALWAYS, NEVER }
 enum class ColorFilter { NONE, SEPIA, GRAYSCALE, DIMMED }
 
 /**
+ * Thème visuel de l'application (03_UI_UX.md §1.4 : dark par défaut, clair disponible
+ * en alternative). Rattaché à [ReadingSettings] par pragmatisme : c'est la seule table
+ * de préférences utilisateur déjà persistée et partagée Android/Desktop — créer une
+ * table dédiée pour un unique champ n'apporterait rien à ce stade.
+ */
+enum class AppThemeMode { DARK, LIGHT }
+
+/**
  * Préférences de lecture, propres à l'utilisateur (persistées séparément des données
  * de chapitre — voir `feature-settings`, hors périmètre de ce module).
  */
@@ -29,4 +37,5 @@ data class ReadingSettings(
     /** Fenêtre de préchargement : pages en avant / en arrière — 04_Reader.md §4. */
     val preloadAhead: Int = 2,
     val preloadBehind: Int = 1,
+    val themeMode: AppThemeMode = AppThemeMode.DARK,
 )

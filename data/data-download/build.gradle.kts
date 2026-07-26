@@ -1,7 +1,7 @@
 // Module data-download — implémentation du système de téléchargement (05_Downloads.md).
-// Phase 1 (13_Roadmap.md §3) : worker basique en coroutines, persistance SQLDelight.
-// WorkManager (Android) et l'isolation par processus (Desktop) sont des renforcements
-// de robustesse prévus en Phase 3/4 (voir 13_Roadmap.md §5-6), pas requis pour le MVP.
+// WorkManager (Android) assure la survie des téléchargements à la fermeture/mise en
+// arrière-plan de l'app ; Desktop n'a pas d'équivalent nécessaire (pas de cycle de vie
+// de processus géré par un OS mobile) et garde le seul worker en coroutines.
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidLibrary)
@@ -24,6 +24,11 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+        }
+        val androidMain by getting {
+            dependencies {
+                implementation(libs.androidx.work.runtime.ktx)
+            }
         }
     }
 }

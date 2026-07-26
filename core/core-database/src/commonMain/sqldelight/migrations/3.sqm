@@ -1,0 +1,8 @@
+-- Migration v3 -> v4 : ajout de la table search_history (recherche multi-sources,
+-- 01_PRD.md US-A3). Même mécanisme que 1.sqm/2.sqm : sans ce fichier, toute
+-- installation existante planterait avec "no such table: search_history" au premier
+-- accès à l'écran Recherche.
+CREATE TABLE search_history (
+    query TEXT NOT NULL PRIMARY KEY,
+    searched_at INTEGER NOT NULL
+);

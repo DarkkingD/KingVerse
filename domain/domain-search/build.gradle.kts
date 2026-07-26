@@ -1,5 +1,4 @@
-// domain-search — UseCases recherche multi-sources
-// Module réservé pour Phase 1+ (voir 13_Roadmap.md). Squelette Phase 0 : compile, vide.
+// domain-search — UseCases recherche multi-sources (01_PRD.md §3.3). 100% Kotlin pur.
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidLibrary)
@@ -14,6 +13,12 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":core:core-common"))
+            implementation(libs.kotlinx.coroutines.core)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }

@@ -1,5 +1,6 @@
 package dev.kingverse.feature.settings
 
+import dev.kingverse.domain.reader.AppThemeMode
 import dev.kingverse.domain.reader.ColorFilter
 import dev.kingverse.domain.reader.DoublePageMode
 import dev.kingverse.domain.reader.FitMode
@@ -47,4 +48,5 @@ class SettingsViewModel(
     fun setColorFilter(colorFilter: ColorFilter) = update { it.copy(colorFilter = colorFilter) }
     fun setPreloadAhead(value: Int) = update { it.copy(preloadAhead = value.coerceIn(1, 5)) }
     fun setPreloadBehind(value: Int) = update { it.copy(preloadBehind = value.coerceIn(1, 5)) }
+    fun setThemeMode(themeMode: AppThemeMode) = update { it.copy(themeMode = themeMode) }
 }

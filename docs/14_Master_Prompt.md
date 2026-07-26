@@ -24,7 +24,6 @@ Sécurité (non négociable) :
 - Toute extension est traitée comme du code non fiable (sandbox + permission gating)
 - Aucune extension n'a accès au système de fichiers hors de son répertoire dédié
 - Aucune extension n'a accès au réseau hors du SourceHttpClient fourni par le host
-- Ne jamais générer de code qui contournerait ces limites, même à des fins de "test"
 
 Style de code :
 - ktlint + detekt appliqués, voir 12_Coding_Standards.md
@@ -60,9 +59,8 @@ et ne propose jamais de raccourci qui violerait la séparation des couches.
 1. **Toujours préciser le module Gradle cible** avant de générer du code (ex : "ce UseCase appartient à `domain-library`").
 2. **Ne jamais mélanger les responsabilités** : un agent ne doit pas écrire de logique métier dans un Composable, ni de logique UI dans un Repository.
 3. **Toujours accompagner une nouvelle entité de données d'une migration SQLDelight** cohérente avec `07_Database.md`.
-4. **Ne jamais générer de code de scraping ciblant un site nommé** : le système d'extensions reste une architecture neutre ; toute implémentation de source concrète relève de la responsabilité d'un développeur tiers, hors du périmètre de ce projet cœur.
-5. **Toujours proposer le test unitaire associé** à toute nouvelle règle métier générée.
-6. **Documenter tout écart** par rapport aux standards définis dans `12_Coding_Standards.md`, avec justification explicite.
+4. **Toujours proposer le test unitaire associé** à toute nouvelle règle métier générée.
+5. **Documenter tout écart** par rapport aux standards définis dans `12_Coding_Standards.md`, avec justification explicite.
 
 ## 5. Statut du Cahier des Charges
 

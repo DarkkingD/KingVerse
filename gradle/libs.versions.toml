@@ -9,6 +9,9 @@ coroutines = "1.9.0"
 ktlint-plugin = "12.1.1"
 detekt = "1.23.7"
 compose-compiler = "2.1.0"
+junrar = "7.5.5"
+pdfbox = "3.0.3"
+androidx-work = "2.9.1"
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -20,7 +23,22 @@ sqldelight-sqlite-driver = { module = "app.cash.sqldelight:sqlite-driver", versi
 koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
 koin-compose = { module = "io.insert-koin:koin-compose", version.ref = "koin" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+# Moteurs Ktor par plateforme (aucun moteur n'est fourni par ktor-client-core seul) :
+# CIO côté Desktop (pur Kotlin/JVM, aucune dépendance native) ; OkHttp côté Android
+# (moteur le plus éprouvé sur cette cible).
+ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
+ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version = "1.9.3" }
+# Lecteur de fichiers locaux (04_Reader.md — import CBZ/CBR/PDF depuis le stockage).
+# junrar : pur Java, RAR4 uniquement (pas RAR5), même choix que Tachiyomi/Mihon pour CBR ;
+# aucune extraction native, fonctionne identiquement sur les cibles Android et Desktop JVM.
+junrar = { module = "com.github.junrar:junrar", version.ref = "junrar" }
+# pdfbox : rendu PDF côté Desktop uniquement — Android utilise android.graphics.pdf.PdfRenderer,
+# déjà inclus dans la plateforme, donc aucune dépendance supplémentaire côté androidMain.
+pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
+# WorkManager (androidMain uniquement, data-download) : survie des téléchargements à la
+# fermeture/mise en arrière-plan de l'app — aucun équivalent nécessaire côté Desktop.
+androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "androidx-work" }
 
 [plugins]
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

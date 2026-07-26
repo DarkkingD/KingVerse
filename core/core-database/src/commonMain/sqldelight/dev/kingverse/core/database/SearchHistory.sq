@@ -1,0 +1,18 @@
+-- Historique de recherche (01_PRD.md US-A3 : "voir l'historique de mes recherches
+-- récentes"). Une ligne par requête distincte ; une recherche déjà présente remonte
+-- simplement en tête de liste (INSERT OR REPLACE met à jour searched_at) plutôt que
+-- de dupliquer la ligne.
+CREATE TABLE search_history (
+    query TEXT NOT NULL PRIMARY KEY,
+    searched_at INTEGER NOT NULL
+);
+
+upsert:
+INSERT OR REPLACE INTO search_history(query, searched_at)
+VALUES (?, ?);
+
+observeRecent:
+SELECT query FROM search_history ORDER BY searched_at DESC LIMIT 20;
+
+clearAll:
+DELETE FROM search_history;

@@ -1,0 +1,10 @@
+-- Migration v2 -> v3 : ajout de la colonne theme_mode à reader_settings (choix du
+-- thème visuel DARK/LIGHT, 03_UI_UX.md §1.4). Sans cette migration, toute installation
+-- existante (base créée avant l'ajout de ce champ) plante avec "no such column:
+-- theme_mode" au premier accès à l'écran Paramètres, même erreur de classe que celle
+-- documentée dans 1.sqm pour reader_settings elle-même.
+--
+-- DEFAULT 'DARK' : ALTER TABLE ADD COLUMN exige une valeur par défaut constante pour
+-- remplir les lignes existantes ; cohérent avec la valeur pré-remplie de 1.sqm/du
+-- schéma courant pour les nouvelles installations.
+ALTER TABLE reader_settings ADD COLUMN theme_mode TEXT NOT NULL DEFAULT 'DARK';

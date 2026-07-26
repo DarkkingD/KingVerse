@@ -1,5 +1,6 @@
 package dev.kingverse.feature.reader
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -22,13 +23,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter as ComposeColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import dev.kingverse.domain.reader.ChapterPage
+import dev.kingverse.domain.reader.ColorFilter
 import dev.kingverse.domain.reader.PageLoadStatus
+import dev.kingverse.domain.reader.PageLoader
 import dev.kingverse.domain.reader.ReadingMode
 
 /**
@@ -53,8 +62,18 @@ fun ReaderScreen(viewModel: ReaderViewModel, modifier: Modifier = Modifier, onBa
             is ReaderUiState.EmptyChapter -> EmptyChapterMessage()
             is ReaderUiState.Error -> Text("Erreur : ${current.message}")
             is ReaderUiState.Content -> when (current.settings.mode) {
-                ReadingMode.PAGE -> PageModeReader(current, onEvent = viewModel::onEvent)
-                ReadingMode.WEBTOON -> WebtoonModeReader(current, onEvent = viewModel::onEvent)
+                ReadingMode.PAGE -> PageModeReader(
+                    current,
+                    pageLoader = viewModel.pageLoader,
+                    colorFilter = current.settings.colorFilter,
+                    onEvent = viewModel::onEvent,
+                )
+                ReadingMode.WEBTOON -> WebtoonModeReader(
+                    current,
+                    pageLoader = viewModel.pageLoader,
+                    colorFilter = current.settings.colorFilter,
+                    onEvent = viewModel::onEvent,
+                )
             }
         }
 
@@ -79,7 +98,12 @@ private fun EmptyChapterMessage() {
 }
 
 @Composable
-private fun PageModeReader(state: ReaderUiState.Content, onEvent: (ReaderEvent) -> Unit) {
+private fun PageModeReader(
+    state: ReaderUiState.Content,
+    pageLoader: PageLoader,
+    colorFilter: ColorFilter,
+    onEvent: (ReaderEvent) -> Unit,
+) {
     val page = state.pages[state.currentIndex]
     Box(
         modifier = Modifier
@@ -99,7 +123,12 @@ private fun PageModeReader(state: ReaderUiState.Content, onEvent: (ReaderEvent) 
             },
         contentAlignment = Alignment.Center,
     ) {
-        PageContent(page, onRetry = { onEvent(ReaderEvent.RetryPage(page.index)) })
+        PageContent(
+            page,
+            pageLoader = pageLoader,
+            colorFilter = colorFilter,
+            onRetry = { onEvent(ReaderEvent.RetryPage(page.index)) },
+        )
 
         Text(
             text = "${state.currentIndex + 1} / ${state.pages.size}",
@@ -110,29 +139,99 @@ private fun PageModeReader(state: ReaderUiState.Content, onEvent: (ReaderEvent) 
 }
 
 @Composable
-private fun WebtoonModeReader(state: ReaderUiState.Content, onEvent: (ReaderEvent) -> Unit) {
+private fun WebtoonModeReader(
+    state: ReaderUiState.Content,
+    pageLoader: PageLoader,
+    colorFilter: ColorFilter,
+    onEvent: (ReaderEvent) -> Unit,
+) {
     // Liste paresseuse : seules les pages proches du viewport sont composées (04_Reader.md §9).
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         items(state.pages, key = { it.index }) { page ->
             Box(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                PageContent(page, onRetry = { onEvent(ReaderEvent.RetryPage(page.index)) })
+                PageContent(
+                    page,
+                    pageLoader = pageLoader,
+                    colorFilter = colorFilter,
+                    onRetry = { onEvent(ReaderEvent.RetryPage(page.index)) },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun PageContent(page: ChapterPage, onRetry: () -> Unit) {
+private fun PageContent(page: ChapterPage, pageLoader: PageLoader, colorFilter: ColorFilter, onRetry: () -> Unit) {
     Box(
         modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
         when (page.status) {
-            PageLoadStatus.READY -> Text("Page ${page.index + 1}") // rendu bitmap réel branché en Phase 2
+            PageLoadStatus.READY -> ReadyPageContent(page, pageLoader, colorFilter)
             PageLoadStatus.LOADING, PageLoadStatus.NOT_LOADED -> CircularProgressIndicator()
             PageLoadStatus.ERROR -> ErrorPagePlaceholder(onRetry)
         }
     }
+}
+
+/**
+ * Rendu d'une page prête : décode les octets réels quand disponibles (fichiers locaux
+ * CBZ/CBR/PDF importés, seule source déjà branchée de bout en bout — voir le KDoc de
+ * `InMemoryPageLoader`). Tant que le fetch reste simulé pour les extensions réseau
+ * (Phase 2), [bytes] est `null` et l'espace réservé texte d'origine reste affiché — aucune
+ * régression pour ces pages-là.
+ *
+ * [colorFilter] (04_Reader.md §8, réglage `ColorFilter` de `feature-settings`) est
+ * appliqué directement sur l'`Image` via `androidx.compose.ui.graphics.ColorMatrix` —
+ * jusqu'ici persisté mais jamais consommé par aucun écran, la préférence n'avait donc
+ * aucun effet visible malgré une sélection réussie dans Paramètres.
+ */
+@Composable
+private fun ReadyPageContent(page: ChapterPage, pageLoader: PageLoader, colorFilter: ColorFilter) {
+    val bytesFlow = remember(page.chapterId, page.index) { pageLoader.observePageBytes(page.chapterId, page.index) }
+    val bytes by bytesFlow.collectAsState()
+    val imageBitmap = produceState<ImageBitmap?>(initialValue = null, bytes) {
+        value = bytes?.let { decodeToImageBitmap(it) }
+    }.value
+
+    if (imageBitmap != null) {
+        Image(
+            bitmap = imageBitmap,
+            contentDescription = "Page ${page.index + 1}",
+            modifier = Modifier.fillMaxWidth(),
+            contentScale = ContentScale.FillWidth,
+            colorFilter = colorFilter.toComposeColorFilter(),
+        )
+    } else {
+        // Page distante simulée (Phase 2) ou décodage en échec : espace réservé texte.
+        Text("Page ${page.index + 1}")
+    }
+}
+
+/** Traduit le réglage de lecture en un filtre Compose réellement applicable à une [Image]. */
+private fun ColorFilter.toComposeColorFilter(): ComposeColorFilter? = when (this) {
+    ColorFilter.NONE -> null
+    ColorFilter.GRAYSCALE -> ComposeColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+    ColorFilter.SEPIA -> ComposeColorFilter.colorMatrix(
+        ColorMatrix(
+            floatArrayOf(
+                0.393f, 0.769f, 0.189f, 0f, 0f,
+                0.349f, 0.686f, 0.168f, 0f, 0f,
+                0.272f, 0.534f, 0.131f, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f,
+            ),
+        ),
+    )
+    ColorFilter.DIMMED -> ComposeColorFilter.colorMatrix(
+        ColorMatrix(
+            floatArrayOf(
+                0.6f, 0f, 0f, 0f, 0f,
+                0f, 0.6f, 0f, 0f, 0f,
+                0f, 0f, 0.6f, 0f, 0f,
+                0f, 0f, 0f, 1f, 0f,
+            ),
+        ),
+    )
 }
 
 @Composable

@@ -26,6 +26,10 @@ class ExtensionLocalDataSource(
             .mapToList(ioDispatcher)
             .map { rows -> rows.map { it.toExtension() } }
 
+    /** Lecture ponctuelle (pas de Flow) — utilisée au démarrage pour recharger le sandbox. */
+    fun selectAllOnce(): List<Extension> =
+        database.sourceQueries.selectAllOnce().executeAsList().map { it.toExtension() }
+
     fun upsert(extension: Extension) {
         database.sourceQueries.insertOrReplace(
             id = extension.id,
@@ -44,6 +48,22 @@ class ExtensionLocalDataSource(
 
     fun delete(extensionId: String) {
         database.sourceQueries.deleteById(extensionId)
+    }
+
+    /** Empreinte de la clé publique épinglée pour cette extension (09_Security.md §4), ou `null`. */
+    fun getPinnedKeyFingerprint(extensionId: String): String? =
+        database.sourceQueries.selectPinnedKeyFingerprint(extensionId).executeAsOneOrNull()?.pinned_key_fingerprint
+
+    fun setPinnedKeyFingerprint(extensionId: String, fingerprint: String) {
+        database.sourceQueries.setPinnedKeyFingerprint(fingerprint, extensionId)
+    }
+
+    /** Chemin du fichier `.jar` d'une extension installée manuellement, ou `null`. */
+    fun getLocalFilePath(extensionId: String): String? =
+        database.sourceQueries.selectLocalFilePath(extensionId).executeAsOneOrNull()?.local_file_path
+
+    fun setLocalFilePath(extensionId: String, path: String) {
+        database.sourceQueries.setLocalFilePath(path, extensionId)
     }
 }
 

@@ -17,6 +17,7 @@ class DownloadRepositoryImpl(
     private val localDataSource: DownloadLocalDataSource,
     private val worker: DownloadWorker,
     private val recoverOrphanedTasks: RecoverOrphanedTasksUseCase,
+    private val backgroundDownloadScheduler: BackgroundDownloadScheduler,
 ) : DownloadRepository {
 
     override fun observeQueue(): Flow<List<DownloadTask>> = localDataSource.observeQueue()
@@ -41,6 +42,7 @@ class DownloadRepositoryImpl(
             )
             localDataSource.upsert(task)
             worker.start(task)
+            backgroundDownloadScheduler.schedule(task.id)
             KvResult.Success(Unit)
         } catch (t: Throwable) {
             KvResult.Failure(KvError.StorageError(message = t.message ?: "Failed to enqueue download", cause = t))
@@ -49,6 +51,7 @@ class DownloadRepositoryImpl(
     override suspend fun pause(taskId: String): KvResult<Unit> =
         try {
             worker.pause(taskId)
+            backgroundDownloadScheduler.cancel(taskId)
             KvResult.Success(Unit)
         } catch (t: Throwable) {
             KvResult.Failure(KvError.StorageError(message = t.message ?: "Failed to pause download", cause = t))
@@ -60,6 +63,7 @@ class DownloadRepositoryImpl(
                 ?: return KvResult.Failure(KvError.StorageError(message = "Unknown task: $taskId"))
             localDataSource.updateStatus(taskId, DownloadStatus.QUEUED, error = null)
             worker.start(task.copy(status = DownloadStatus.QUEUED))
+            backgroundDownloadScheduler.schedule(taskId)
             KvResult.Success(Unit)
         } catch (t: Throwable) {
             KvResult.Failure(KvError.StorageError(message = t.message ?: "Failed to resume download", cause = t))
@@ -68,6 +72,7 @@ class DownloadRepositoryImpl(
     override suspend fun cancel(taskId: String): KvResult<Unit> =
         try {
             worker.cancel(taskId)
+            backgroundDownloadScheduler.cancel(taskId)
             KvResult.Success(Unit)
         } catch (t: Throwable) {
             KvResult.Failure(KvError.StorageError(message = t.message ?: "Failed to cancel download", cause = t))
@@ -77,6 +82,16 @@ class DownloadRepositoryImpl(
         try {
             val recovered = recoverOrphanedTasks(localDataSource.selectAll())
             recovered.forEach { localDataSource.upsert(it) }
+            // Reprend effectivement les tâches QUEUED (celles tout juste récupérées d'un
+            // arrêt brutal, plus celles déjà en attente avant redémarrage) — sans ceci,
+            // "repasser en QUEUED" ne suffit pas à faire progresser la file toute seule,
+            // l'utilisateur devrait rouvrir chaque tâche manuellement (05_Downloads.md §9).
+            recovered
+                .filter { it.status == DownloadStatus.QUEUED }
+                .forEach { task ->
+                    worker.start(task)
+                    backgroundDownloadScheduler.schedule(task.id)
+                }
             KvResult.Success(Unit)
         } catch (t: Throwable) {
             KvResult.Failure(KvError.StorageError(message = t.message ?: "Failed to recover orphaned tasks", cause = t))

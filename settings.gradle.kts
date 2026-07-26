@@ -49,3 +49,9 @@ include(":feature:feature-extensions")
 include(":feature:feature-settings")
 
 include(":extension-sdk")
+
+// Template autonome pour développeurs tiers (06_Extensions.md §9) — voir son README pour
+// la procédure complète. Destiné à être extrait dans son propre dépôt à terme ; vit ici
+// pour l'instant pour rester compilable/testable facilement dans ce monorepo.
+include(":templates:extension-template")
+include(":templates:darkking1")

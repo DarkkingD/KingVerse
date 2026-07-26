@@ -10,13 +10,17 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.LibraryBooks
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,26 +31,39 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import dev.kingverse.core.common.initKoin
+import dev.kingverse.core.common.KvResult
 import dev.kingverse.core.database.DatabaseDriverFactory
 import dev.kingverse.core.database.KingVerseDatabase
+import dev.kingverse.core.network.networkModule
 import dev.kingverse.core.ui.navigation.Route
 import dev.kingverse.core.ui.theme.KingVerseTheme
+import dev.kingverse.data.download.BackgroundDownloadScheduler
+import dev.kingverse.data.download.NoOpBackgroundDownloadScheduler
 import dev.kingverse.data.download.downloadDataModule
+import dev.kingverse.data.extension.DesktopManualExtensionLoader
+import dev.kingverse.data.extension.ExtensionLoader
+import dev.kingverse.data.extension.ManualExtensionLoader
 import dev.kingverse.data.extension.extensionDataModule
 import dev.kingverse.data.library.libraryDataModule
 import dev.kingverse.data.reader.readerDataModule
+import dev.kingverse.data.search.searchDataModule
 import dev.kingverse.domain.download.CancelDownloadUseCase
 import dev.kingverse.domain.download.EnqueueDownloadUseCase
 import dev.kingverse.domain.download.ObserveDownloadQueueUseCase
 import dev.kingverse.domain.download.PauseDownloadUseCase
+import dev.kingverse.domain.download.RecoverOrphanedDownloadsUseCase
 import dev.kingverse.domain.download.ResumeDownloadUseCase
+import dev.kingverse.domain.extension.InstallExtensionFromCatalogUseCase
+import dev.kingverse.domain.extension.InstallExtensionFromFileUseCase
 import dev.kingverse.domain.extension.ListExtensionsUseCase
+import dev.kingverse.domain.extension.ObserveExtensionCatalogUseCase
 import dev.kingverse.domain.extension.ToggleExtensionUseCase
 import dev.kingverse.domain.extension.UninstallExtensionUseCase
 import dev.kingverse.domain.library.AddMangaToCollectionUseCase
@@ -62,10 +79,18 @@ import dev.kingverse.domain.library.RemoveFromLibraryUseCase
 import dev.kingverse.domain.reader.ComputePreloadWindowUseCase
 import dev.kingverse.domain.reader.ObserveReadingSettingsUseCase
 import dev.kingverse.domain.reader.UpdateReadingSettingsUseCase
+import dev.kingverse.domain.reader.AppThemeMode
 import dev.kingverse.domain.reader.GetChapterPagesUseCase
+import dev.kingverse.domain.reader.ImportLocalFileUseCase
 import dev.kingverse.domain.reader.PageLoader
 import dev.kingverse.domain.reader.ReaderRepository
+import dev.kingverse.domain.reader.ReadingSettings
 import dev.kingverse.domain.reader.SaveReadingProgressUseCase
+import dev.kingverse.domain.search.ClearRecentSearchesUseCase
+import dev.kingverse.domain.search.ObserveRecentSearchesUseCase
+import dev.kingverse.domain.search.ObserveSearchableSourcesUseCase
+import dev.kingverse.domain.search.RecordSearchUseCase
+import dev.kingverse.domain.search.SearchAcrossSourcesUseCase
 import dev.kingverse.feature.downloads.DownloadsScreen
 import dev.kingverse.feature.downloads.DownloadsViewModel
 import dev.kingverse.feature.downloads.downloadsFeatureModule
@@ -81,10 +106,14 @@ import dev.kingverse.feature.reader.ReaderEvent
 import dev.kingverse.feature.reader.ReaderScreen
 import dev.kingverse.feature.reader.ReaderViewModel
 import dev.kingverse.feature.reader.readerFeatureModule
+import dev.kingverse.feature.search.SearchScreen
+import dev.kingverse.feature.search.SearchViewModel
+import dev.kingverse.feature.search.searchFeatureModule
 import dev.kingverse.feature.settings.SettingsScreen
 import dev.kingverse.feature.settings.SettingsViewModel
 import dev.kingverse.feature.settings.settingsFeatureModule
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.koin.core.Koin
@@ -107,11 +136,14 @@ fun main() = application {
     val desktopPlatformModule = module {
         single { DatabaseDriverFactory() }
         single { KingVerseDatabase(get<DatabaseDriverFactory>().createDriver()) }
+        single<BackgroundDownloadScheduler> { NoOpBackgroundDownloadScheduler() }
+        single<ManualExtensionLoader> { DesktopManualExtensionLoader(get<ExtensionLoader>()) }
     }
 
     initKoin(
         platformModules = listOf(desktopPlatformModule),
         featureModules = listOf(
+            networkModule,
             libraryDataModule,
             libraryFeatureModule,
             readerDataModule,
@@ -121,20 +153,34 @@ fun main() = application {
             downloadDataModule,
             downloadsFeatureModule,
             settingsFeatureModule,
+            searchDataModule,
+            searchFeatureModule,
         ),
     )
 
+    // Recouvrement au démarrage (05_Downloads.md §9) — voir KoinBootstrap.kt côté Android
+    // pour le même mécanisme. La base Desktop est désormais persistée sur disque (voir
+    // DatabaseDriverFactory.desktop.kt) : une tâche RUNNING orpheline (fermeture brutale)
+    // peut donc réellement survivre à une fermeture, ce recouvrement est tout aussi
+    // nécessaire ici que côté Android.
+    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        GlobalContext.get().get<RecoverOrphanedDownloadsUseCase>().invoke()
+    }
+
     Window(onCloseRequest = ::exitApplication, title = "KingVerse") {
-        KingVerseTheme {
-            KingVerseNavHost(koin = GlobalContext.get())
+        val koin = GlobalContext.get()
+        val themeSettingsFlow = remember { koin.get<ObserveReadingSettingsUseCase>()() }
+        val themeSettings by themeSettingsFlow.collectAsState(initial = ReadingSettings())
+        KingVerseTheme(useDarkTheme = themeSettings.themeMode == AppThemeMode.DARK) {
+            KingVerseNavHost(koin = koin)
         }
     }
 }
 
 /**
- * Raccourcis clavier du lecteur (03_UI_UX.md §4) : `←`/`→` page précédente/suivante,
- * `Espace` page suivante, `Échap` retour à la bibliothèque. `Ctrl+F` (recherche) est
- * volontairement omis : `feature-search` n'est pas encore implémentée.
+ * Raccourcis clavier globaux (03_UI_UX.md §4) : `←`/`→` page précédente/suivante en
+ * lecture, `Espace` page suivante, `Échap` retour à la bibliothèque, `Ctrl+F` ouvre la
+ * Recherche (`feature-search`).
  *
  * Pattern confirmé par la documentation officielle Kotlin Multiplatform
  * (kotlinlang.org/docs/multiplatform/compose-desktop-keyboard.html) : les raccourcis
@@ -152,6 +198,11 @@ private fun handleGlobalKeyboardShortcut(
 
     if (event.key == Key.Escape) {
         setRoute(Route.Library)
+        return true
+    }
+
+    if (event.isCtrlPressed && event.key == Key.F) {
+        setRoute(Route.Search)
         return true
     }
 
@@ -179,6 +230,7 @@ private data class SidebarDestination(val route: Route, val label: String, val i
 
 private val SIDEBAR_DESTINATIONS = listOf(
     SidebarDestination(Route.Library, "Bibliothèque", Icons.Filled.LibraryBooks),
+    SidebarDestination(Route.Search, "Recherche", Icons.Filled.Search),
     SidebarDestination(Route.Collections, "Collections", Icons.Filled.Collections),
     SidebarDestination(Route.Downloads, "Téléchargements", Icons.Filled.CloudDownload),
     SidebarDestination(Route.Extensions, "Extensions", Icons.Filled.Extension),
@@ -207,8 +259,24 @@ private fun KingVerseNavHost(koin: Koin) {
     val composableScope = rememberCoroutineScope()
     val rootFocusRequester = remember { FocusRequester() }
 
+    // Message d'erreur du dernier import de fichier local échoué (format non reconnu,
+    // fichier corrompu...). Avant ce correctif, un KvResult.Failure ici était simplement
+    // ignoré (`is KvResult.Failure -> Unit`) : l'app avait l'air de ne rien faire, sans
+    // qu'aucun message n'explique pourquoi (ex. tenter d'ouvrir un .epub, format non
+    // supporté — seuls .cbz/.cbr/.pdf le sont).
+    var importErrorMessage by remember { mutableStateOf<String?>(null) }
+
     LaunchedEffect(Unit) {
         rootFocusRequester.requestFocus()
+    }
+
+    importErrorMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { importErrorMessage = null },
+            confirmButton = { TextButton(onClick = { importErrorMessage = null }) { Text("OK") } },
+            title = { Text("Import impossible") },
+            text = { Text(message) },
+        )
     }
 
     // Dérivé directement de `route`, sans mutation d'état pendant la composition :
@@ -283,6 +351,16 @@ private fun KingVerseNavHost(koin: Koin) {
                         onOpenDownloads = { route = Route.Downloads },
                         onOpenCollections = { route = Route.Collections },
                         onOpenSettings = { route = Route.Settings },
+                        onOpenSearch = { route = Route.Search },
+                        onImportLocalFile = {
+                            val importLocalFile = koin.get<ImportLocalFileUseCase>()
+                            composableScope.launch {
+                                when (val result = importLocalFile()) {
+                                    is KvResult.Success -> route = Route.Reader(chapterId = result.value.id)
+                                    is KvResult.Failure -> importErrorMessage = result.error.message
+                                }
+                            }
+                        },
                         showTopBarActions = false, // la sidebar remplace ces boutons sur Desktop
                     )
                 }
@@ -298,6 +376,9 @@ private fun KingVerseNavHost(koin: Koin) {
                             listExtensions = koin.get<ListExtensionsUseCase>(),
                             toggleExtension = koin.get<ToggleExtensionUseCase>(),
                             uninstallExtension = koin.get<UninstallExtensionUseCase>(),
+                            observeExtensionCatalog = koin.get<ObserveExtensionCatalogUseCase>(),
+                            installExtensionFromCatalog = koin.get<InstallExtensionFromCatalogUseCase>(),
+                            installExtensionFromFile = koin.get<InstallExtensionFromFileUseCase>(),
                             scope = CoroutineScope(SupervisorJob()),
                         )
                     }
@@ -337,6 +418,20 @@ private fun KingVerseNavHost(koin: Koin) {
                         )
                     }
                     SettingsScreen(viewModel = viewModel, onBack = { route = Route.Library })
+                }
+                is Route.Search -> {
+                    val viewModel = remember {
+                        SearchViewModel(
+                            searchAcrossSources = koin.get<SearchAcrossSourcesUseCase>(),
+                            observeSearchableSources = koin.get<ObserveSearchableSourcesUseCase>(),
+                            observeRecentSearches = koin.get<ObserveRecentSearchesUseCase>(),
+                            recordSearch = koin.get<RecordSearchUseCase>(),
+                            clearRecentSearches = koin.get<ClearRecentSearchesUseCase>(),
+                            addToLibrary = koin.get<AddToLibraryUseCase>(),
+                            scope = CoroutineScope(SupervisorJob()),
+                        )
+                    }
+                    SearchScreen(viewModel = viewModel, onBack = { route = Route.Library })
                 }
                 else -> Unit
             }

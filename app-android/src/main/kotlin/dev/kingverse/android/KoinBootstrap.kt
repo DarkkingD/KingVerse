@@ -6,15 +6,27 @@ import dev.kingverse.core.common.initKoin
 import dev.kingverse.core.database.AndroidContextHolder
 import dev.kingverse.core.database.DatabaseDriverFactory
 import dev.kingverse.core.database.KingVerseDatabase
+import dev.kingverse.core.network.networkModule
+import dev.kingverse.data.download.BackgroundDownloadScheduler
+import dev.kingverse.data.download.WorkManagerDownloadScheduler
 import dev.kingverse.data.download.downloadDataModule
+import dev.kingverse.data.extension.AndroidManualExtensionLoader
+import dev.kingverse.data.extension.ManualExtensionLoader
 import dev.kingverse.data.extension.extensionDataModule
 import dev.kingverse.data.library.libraryDataModule
 import dev.kingverse.data.reader.readerDataModule
+import dev.kingverse.data.search.searchDataModule
+import dev.kingverse.domain.download.RecoverOrphanedDownloadsUseCase
 import dev.kingverse.feature.downloads.downloadsFeatureModule
 import dev.kingverse.feature.extensions.extensionsFeatureModule
 import dev.kingverse.feature.library.libraryFeatureModule
 import dev.kingverse.feature.reader.readerFeatureModule
+import dev.kingverse.feature.search.searchFeatureModule
 import dev.kingverse.feature.settings.settingsFeatureModule
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 import org.koin.dsl.module
 
@@ -50,11 +62,14 @@ internal fun ensureKoinStarted(context: Context) {
     val androidPlatformModule = module {
         single { DatabaseDriverFactory() }
         single { KingVerseDatabase(get<DatabaseDriverFactory>().createDriver()) }
+        single<BackgroundDownloadScheduler> { WorkManagerDownloadScheduler() }
+        single<ManualExtensionLoader> { AndroidManualExtensionLoader(get()) }
     }
 
     initKoin(
         platformModules = listOf(androidPlatformModule),
         featureModules = listOf(
+            networkModule,
             libraryDataModule,
             libraryFeatureModule,
             readerDataModule,
@@ -64,6 +79,15 @@ internal fun ensureKoinStarted(context: Context) {
             downloadDataModule,
             downloadsFeatureModule,
             settingsFeatureModule,
+            searchDataModule,
+            searchFeatureModule,
         ),
     )
+
+    // Recouvrement au démarrage (05_Downloads.md §9) : toute tâche RUNNING orpheline
+    // (arrêt brutal précédent) repasse en QUEUED puis reprend automatiquement — sans
+    // attendre que l'utilisateur rouvre l'écran Téléchargements.
+    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        GlobalContext.get().get<RecoverOrphanedDownloadsUseCase>().invoke()
+    }
 }

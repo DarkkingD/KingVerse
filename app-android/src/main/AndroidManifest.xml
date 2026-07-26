@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Requis par le contrat SourceHttpClient (extension-sdk) : les extensions tierces
+         (Phase 2+) effectuent leurs requêtes réseau exclusivement via cette façade hôte
+         gérée (permission gating + rate limiting, voir data-extension/HostSourceHttpClient).
+         Aucune requête réseau réelle n'est encore émise par le cœur de l'application
+         elle-même (00_Vision.md §8 : pas de scraping intégré). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".KingVerseApplication"
         android:label="KingVerse"

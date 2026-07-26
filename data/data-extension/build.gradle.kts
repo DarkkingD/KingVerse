@@ -15,6 +15,7 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":core:core-common"))
             implementation(project(":core:core-database"))
+            implementation(project(":core:core-network"))
             implementation(project(":extension-sdk"))
             implementation(project(":domain:domain-extension"))
             implementation(libs.sqldelight.coroutines)
@@ -25,6 +26,9 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.coroutines.test)
+            // Base SQLDelight en mémoire pour tester ExtensionCatalogRepositoryImpl de bout
+            // en bout (même pattern que data-search/SearchRepositoryImplTest).
+            implementation(libs.sqldelight.sqlite.driver)
         }
     }
 }

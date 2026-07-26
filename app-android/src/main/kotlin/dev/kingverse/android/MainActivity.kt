@@ -4,7 +4,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -12,12 +17,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import dev.kingverse.core.ui.navigation.Route
 import dev.kingverse.core.ui.theme.KingVerseTheme
+import dev.kingverse.core.common.KvResult
+import dev.kingverse.data.extension.AndroidExtensionFilePickerBridge
+import dev.kingverse.data.reader.AndroidFilePickerBridge
 import dev.kingverse.domain.download.CancelDownloadUseCase
 import dev.kingverse.domain.download.EnqueueDownloadUseCase
 import dev.kingverse.domain.download.ObserveDownloadQueueUseCase
 import dev.kingverse.domain.download.PauseDownloadUseCase
 import dev.kingverse.domain.download.ResumeDownloadUseCase
+import dev.kingverse.domain.extension.InstallExtensionFromCatalogUseCase
+import dev.kingverse.domain.extension.InstallExtensionFromFileUseCase
 import dev.kingverse.domain.extension.ListExtensionsUseCase
+import dev.kingverse.domain.extension.ObserveExtensionCatalogUseCase
 import dev.kingverse.domain.extension.ToggleExtensionUseCase
 import dev.kingverse.domain.extension.UninstallExtensionUseCase
 import dev.kingverse.domain.library.AddMangaToCollectionUseCase
@@ -30,12 +41,20 @@ import dev.kingverse.domain.library.MangaStatus
 import dev.kingverse.domain.library.ObserveCollectionsUseCase
 import dev.kingverse.domain.library.ObserveMangaInCollectionUseCase
 import dev.kingverse.domain.library.RemoveFromLibraryUseCase
+import dev.kingverse.domain.reader.AppThemeMode
 import dev.kingverse.domain.reader.ComputePreloadWindowUseCase
 import dev.kingverse.domain.reader.ObserveReadingSettingsUseCase
 import dev.kingverse.domain.reader.GetChapterPagesUseCase
+import dev.kingverse.domain.reader.ImportLocalFileUseCase
 import dev.kingverse.domain.reader.PageLoader
 import dev.kingverse.domain.reader.ReaderRepository
+import dev.kingverse.domain.reader.ReadingSettings
 import dev.kingverse.domain.reader.SaveReadingProgressUseCase
+import dev.kingverse.domain.search.ClearRecentSearchesUseCase
+import dev.kingverse.domain.search.ObserveRecentSearchesUseCase
+import dev.kingverse.domain.search.ObserveSearchableSourcesUseCase
+import dev.kingverse.domain.search.RecordSearchUseCase
+import dev.kingverse.domain.search.SearchAcrossSourcesUseCase
 import dev.kingverse.feature.downloads.DownloadsScreen
 import dev.kingverse.feature.downloads.DownloadsViewModel
 import dev.kingverse.feature.extensions.ExtensionsScreen
@@ -46,6 +65,8 @@ import dev.kingverse.feature.library.LibraryScreen
 import dev.kingverse.feature.library.LibraryViewModel
 import dev.kingverse.feature.reader.ReaderScreen
 import dev.kingverse.feature.reader.ReaderViewModel
+import dev.kingverse.feature.search.SearchScreen
+import dev.kingverse.feature.search.SearchViewModel
 import dev.kingverse.feature.settings.SettingsScreen
 import dev.kingverse.feature.settings.SettingsViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +80,21 @@ import org.koin.mp.KoinPlatformTools
  * branchée sur les modules réels.
  */
 class MainActivity : ComponentActivity() {
+
+    // Enregistré au niveau Activity (contrainte Android : registerForActivityResult ne peut
+    // être appelé qu'avant l'état STARTED), puis relayé à data-reader via AndroidFilePickerBridge
+    // — voir le KDoc de ce dernier pour le détail du contrat suspend/callback.
+    private val pickLocalFileLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        AndroidFilePickerBridge.onResult(uri)
+    }
+
+    // Même contrainte/pattern que pickLocalFileLauncher ci-dessus, pour l'installation
+    // manuelle d'extension (.jar dexé) — un launcher distinct par bridge, un
+    // ActivityResultLauncher Android ne pouvant relayer qu'un seul callback.
+    private val pickExtensionFileLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        AndroidExtensionFilePickerBridge.onResult(uri)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -67,8 +103,13 @@ class MainActivity : ComponentActivity() {
         // quelconque (voir le KDoc de ensureKoinStarted).
         ensureKoinStarted(applicationContext)
 
+        AndroidFilePickerBridge.launcher = { mimeTypes -> pickLocalFileLauncher.launch(mimeTypes) }
+        AndroidExtensionFilePickerBridge.launcher = { mimeTypes -> pickExtensionFileLauncher.launch(mimeTypes) }
+
         setContent {
-            KingVerseTheme {
+            val themeSettingsFlow = remember { koinGet<ObserveReadingSettingsUseCase>()() }
+            val themeSettings by themeSettingsFlow.collectAsState(initial = ReadingSettings())
+            KingVerseTheme(useDarkTheme = themeSettings.themeMode == AppThemeMode.DARK) {
                 KingVerseNavHost()
             }
         }
@@ -92,10 +133,26 @@ private fun KingVerseNavHost() {
     var route by remember { mutableStateOf<Route>(Route.Library) }
     val composableScope = rememberCoroutineScope()
 
+    // Message d'erreur du dernier import de fichier local échoué (format non reconnu,
+    // fichier corrompu, permission refusée...). Avant ce correctif, un KvResult.Failure
+    // ici était simplement ignoré (`is KvResult.Failure -> Unit`) : l'app avait l'air de
+    // ne rien faire, sans qu'aucun message n'explique pourquoi (ex. tenter d'ouvrir un
+    // .epub, format non supporté — seuls .cbz/.cbr/.pdf le sont).
+    var importErrorMessage by remember { mutableStateOf<String?>(null) }
+
     // Bouton/geste retour système Android : ramène à la Bibliothèque plutôt que
     // de quitter l'application (aucune pile de navigation native n'étant utilisée
     // ici, sans ceci le bouton retour fermait directement l'app).
     BackHandler(enabled = route !is Route.Library) { route = Route.Library }
+
+    importErrorMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { importErrorMessage = null },
+            confirmButton = { TextButton(onClick = { importErrorMessage = null }) { Text("OK") } },
+            title = { Text("Import impossible") },
+            text = { Text(message) },
+        )
+    }
 
     when (val current = route) {
         is Route.Library -> {
@@ -138,6 +195,16 @@ private fun KingVerseNavHost() {
                 onOpenDownloads = { route = Route.Downloads },
                 onOpenCollections = { route = Route.Collections },
                 onOpenSettings = { route = Route.Settings },
+                onOpenSearch = { route = Route.Search },
+                onImportLocalFile = {
+                    val importLocalFile = koinGet<ImportLocalFileUseCase>()
+                    composableScope.launch {
+                        when (val result = importLocalFile()) {
+                            is KvResult.Success -> route = Route.Reader(chapterId = result.value.id)
+                            is KvResult.Failure -> importErrorMessage = result.error.message
+                        }
+                    }
+                },
             )
         }
         is Route.Reader -> {
@@ -161,6 +228,9 @@ private fun KingVerseNavHost() {
                     listExtensions = koinGet<ListExtensionsUseCase>(),
                     toggleExtension = koinGet<ToggleExtensionUseCase>(),
                     uninstallExtension = koinGet<UninstallExtensionUseCase>(),
+                    observeExtensionCatalog = koinGet<ObserveExtensionCatalogUseCase>(),
+                    installExtensionFromCatalog = koinGet<InstallExtensionFromCatalogUseCase>(),
+                    installExtensionFromFile = koinGet<InstallExtensionFromFileUseCase>(),
                     scope = CoroutineScope(SupervisorJob()),
                 )
             }
@@ -201,6 +271,20 @@ private fun KingVerseNavHost() {
             }
             SettingsScreen(viewModel = viewModel, onBack = { route = Route.Library })
         }
-        else -> Unit // Search : branché dans les phases suivantes
+        is Route.Search -> {
+            val viewModel = remember {
+                SearchViewModel(
+                    searchAcrossSources = koinGet<SearchAcrossSourcesUseCase>(),
+                    observeSearchableSources = koinGet<ObserveSearchableSourcesUseCase>(),
+                    observeRecentSearches = koinGet<ObserveRecentSearchesUseCase>(),
+                    recordSearch = koinGet<RecordSearchUseCase>(),
+                    clearRecentSearches = koinGet<ClearRecentSearchesUseCase>(),
+                    addToLibrary = koinGet<AddToLibraryUseCase>(),
+                    scope = CoroutineScope(SupervisorJob()),
+                )
+            }
+            SearchScreen(viewModel = viewModel, onBack = { route = Route.Library })
+        }
+        else -> Unit // SeriesDetail : branché en Phase 2 avec de vraies séries
     }
 }

@@ -1,7 +1,8 @@
-// feature-search — UI recherche
-// Module réservé pour Phase 1+ (voir 13_Roadmap.md). Squelette Phase 0 : compile, vide.
+// feature-search — UI Compose de la Recherche multi-sources (01_PRD.md §3.3).
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.composeMultiplatform)
+    alias(libs.plugins.composeCompiler)
     alias(libs.plugins.androidLibrary)
 }
 
@@ -14,6 +15,14 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":core:core-common"))
+            implementation(project(":core:core-ui"))
+            implementation(project(":domain:domain-search"))
+            implementation(project(":domain:domain-library"))
+            implementation(compose.runtime)
+            implementation(compose.foundation)
+            implementation(compose.material3)
+            implementation(compose.ui)
+            implementation(libs.koin.core)
         }
     }
 }
@@ -26,4 +35,5 @@ android {
     namespace = "dev.kingverse.feature.search"
     compileSdk = 35
     defaultConfig { minSdk = 26 }
+    buildFeatures { compose = true }
 }

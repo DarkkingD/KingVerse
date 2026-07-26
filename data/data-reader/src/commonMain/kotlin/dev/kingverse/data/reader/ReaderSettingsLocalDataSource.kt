@@ -3,6 +3,7 @@ package dev.kingverse.data.reader
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToOneOrNull
 import dev.kingverse.core.database.KingVerseDatabase
+import dev.kingverse.domain.reader.AppThemeMode
 import dev.kingverse.domain.reader.ColorFilter
 import dev.kingverse.domain.reader.DoublePageMode
 import dev.kingverse.domain.reader.FitMode
@@ -39,6 +40,7 @@ class ReaderSettingsLocalDataSource(
             color_filter = settings.colorFilter.name,
             preload_ahead = settings.preloadAhead.toLong(),
             preload_behind = settings.preloadBehind.toLong(),
+            theme_mode = settings.themeMode.name,
         )
     }
 }
@@ -53,4 +55,5 @@ private fun dev.kingverse.core.database.Reader_settings.toReadingSettings(): Rea
         colorFilter = runCatching { ColorFilter.valueOf(color_filter) }.getOrDefault(ColorFilter.NONE),
         preloadAhead = preload_ahead.toInt(),
         preloadBehind = preload_behind.toInt(),
+        themeMode = runCatching { AppThemeMode.valueOf(theme_mode) }.getOrDefault(AppThemeMode.DARK),
     )

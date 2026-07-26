@@ -78,7 +78,7 @@ modules = [os.path.dirname(f) for f in glob.glob("**/build.gradle.kts", recursiv
 anomalies = []
 for mod in sorted(modules):
     build_file = os.path.join(mod, "build.gradle.kts")
-    content = open(build_file).read()
+    content = open(build_file, encoding="utf-8").read()
     is_kmp = "kotlinMultiplatform" in content
     has_android = "androidTarget()" in content
     has_desktop = 'jvm("desktop")' in content
@@ -125,7 +125,7 @@ import re, glob, sys
 #    Dispatchers de core-common sont un cas particulier volontairement exclu).
 provided = set()
 module_files = glob.glob("**/*Module.kt", recursive=True)
-module_bodies = {f: open(f).read() for f in module_files}
+module_bodies = {f: open(f, encoding="utf-8").read() for f in module_files}
 
 for body in module_bodies.values():
     for m in re.finditer(r'single<(\w+)>|factory<(\w+)>', body):
@@ -139,8 +139,14 @@ for body in module_bodies.values():
 # On ajoute les bindings définis dans les fichiers d'application (platform modules),
 # hors du pattern *Module.kt.
 for f in glob.glob("app-*/src/**/*.kt", recursive=True):
-    body = open(f).read()
-    for m in re.finditer(r'single\s*\{\s*(\w+)\(', body):
+    body = open(f, encoding="utf-8").read()
+    for m in re.finditer(r'single(?:<\w+>)?\s*\{\s*(\w+)\(', body):
+        provided.add(m.group(1))
+    # single<Interface> { Impl(...) } : l'interface elle-même compte aussi comme fournie
+    # (c'est le type que get() va demander côté consommateur, ex. BackgroundDownloadScheduler
+    # dans KoinBootstrap.kt/Main.kt) — sans cette ligne, seul le type concret (Impl) était
+    # enregistré, jamais l'interface, faux positif sur tout binding de plateforme typé.
+    for m in re.finditer(r'single<(\w+)>\s*\{', body):
         provided.add(m.group(1))
 
 # 2) Pour chaque classe instanciée dans un module Koin via get()/get(), on résout ses
@@ -150,7 +156,7 @@ all_kt = {}
 for f in glob.glob("**/*.kt", recursive=True):
     if "/build/" in f:
         continue
-    all_kt[f] = open(f).read()
+    all_kt[f] = open(f, encoding="utf-8").read()
 
 def find_constructor_params(class_name):
     for body in all_kt.values():
@@ -223,7 +229,7 @@ import re, glob, os, sys
 app_class = None
 app_class_file = None
 for f in glob.glob("app-android/**/*.kt", recursive=True):
-    body = open(f).read()
+    body = open(f, encoding="utf-8").read()
     m = re.search(r'class (\w+)\s*:\s*Application\s*\(', body)
     if m:
         app_class = m.group(1)
@@ -239,7 +245,7 @@ if not os.path.isfile(manifest_path):
     print(f"  ANOMALIE : {manifest_path} introuvable.")
     sys.exit(1)
 
-manifest = open(manifest_path).read()
+manifest = open(manifest_path, encoding="utf-8").read()
 # On accepte android:name=".AppClass" ou le nom pleinement qualifié.
 pattern = r'android:name\s*=\s*"\.?' + re.escape(app_class) + r'"'
 if re.search(pattern, manifest):

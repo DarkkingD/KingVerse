@@ -1,0 +1,4 @@
+-- Migration v4 -> v5 : ajout de la colonne pinned_key_fingerprint à source (dépôt
+-- d'extensions / catalogue, 09_Security.md §4 — épinglage TOFU de la clé publique).
+-- Nullable : pas de valeur par défaut nécessaire pour ALTER TABLE ADD COLUMN dans ce cas.
+ALTER TABLE source ADD COLUMN pinned_key_fingerprint TEXT;

@@ -1,9 +1,5 @@
 # 06 — Extension System (Plugins)
 
-## ⚠️ Préambule
-
-Ce document décrit une **architecture technique générique** de système de plugins (chargement, sandboxing, API contractuelle, versioning). Il ne contient, et ne doit jamais contenir, de liste de sources de contenu, d'URLs spécifiques, ni de logique de contournement de protections techniques d'un site tiers. La responsabilité légale du contenu fourni par une extension incombe entièrement à l'auteur de cette extension, conformément à la note de `00_Vision.md` (§8).
-
 ## 1. Objectifs du Module
 
 Fournir un mécanisme permettant à du code tiers (non maintenu par l'équipe cœur de KingVerse) d'alimenter l'application en métadonnées et contenus, **sans compromettre la stabilité, la sécurité ou la vie privée de l'utilisateur**.

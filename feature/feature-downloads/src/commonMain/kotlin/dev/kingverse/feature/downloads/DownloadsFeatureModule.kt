@@ -4,6 +4,7 @@ import dev.kingverse.domain.download.CancelDownloadUseCase
 import dev.kingverse.domain.download.EnqueueDownloadUseCase
 import dev.kingverse.domain.download.ObserveDownloadQueueUseCase
 import dev.kingverse.domain.download.PauseDownloadUseCase
+import dev.kingverse.domain.download.RecoverOrphanedDownloadsUseCase
 import dev.kingverse.domain.download.ResumeDownloadUseCase
 import kotlinx.coroutines.CoroutineScope
 import org.koin.dsl.module
@@ -15,5 +16,6 @@ val downloadsFeatureModule = module {
     factory { PauseDownloadUseCase(get()) }
     factory { ResumeDownloadUseCase(get()) }
     factory { CancelDownloadUseCase(get()) }
+    factory { RecoverOrphanedDownloadsUseCase(get()) }
     factory { (scope: CoroutineScope) -> DownloadsViewModel(get(), get(), get(), get(), scope) }
 }

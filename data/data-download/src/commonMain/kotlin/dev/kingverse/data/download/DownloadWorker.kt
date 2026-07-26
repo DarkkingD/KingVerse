@@ -5,22 +5,26 @@ import dev.kingverse.domain.download.DownloadError
 import dev.kingverse.domain.download.DownloadStatus
 import dev.kingverse.domain.download.DownloadTask
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Exécute la file de téléchargement (05_Downloads.md §3-4). Implémentation Phase 1 en
- * coroutines pures : la persistance/résilience via `WorkManager` (Android) et
- * l'isolation par processus (Desktop) sont des renforcements prévus en Phase 3/4
- * (13_Roadmap.md §5-6), documentés comme tels plutôt qu'improvisés ici.
+ * Exécute la file de téléchargement (05_Downloads.md §3-4). Parallélisme par défaut = 2
+ * chapitres simultanés (§3), retry par page avec backoff exponentiel (§4.3, via
+ * [retryPolicy]), reprise au niveau de la page — pas du chapitre entier (§5) : les pages
+ * déjà comptabilisées dans `downloadedPages` ne sont jamais re-téléchargées lors d'une
+ * reprise après échec.
  *
- * Parallélisme par défaut = 2 chapitres simultanés (§3), retry par page avec backoff
- * exponentiel (§4.3, via [retryPolicy]), reprise au niveau de la page — pas du chapitre
- * entier (§5) : les pages déjà comptabilisées dans `downloadedPages` ne sont jamais
- * re-téléchargées lors d'une reprise après échec.
+ * [activeJobs] est un [ConcurrentHashMap] (pas une simple `MutableMap`) car ce worker est
+ * désormais sollicité depuis deux threads potentiellement différents : le `scope` de
+ * l'UI (via [start], fire-and-forget) et le dispatcher de `ChapterDownloadWorker`
+ * (Android/WorkManager, via [runToCompletion], qui attend le résultat) — `computeIfAbsent`
+ * garantit qu'une même tâche n'est jamais exécutée deux fois en parallèle quel que soit
+ * l'ordre d'arrivée des deux déclencheurs.
  */
 class DownloadWorker(
     private val localDataSource: DownloadLocalDataSource,
@@ -30,19 +34,32 @@ class DownloadWorker(
     maxConcurrentDownloads: Int = DEFAULT_MAX_CONCURRENT,
 ) {
     private val semaphore = Semaphore(maxConcurrentDownloads)
-    private val activeJobs = mutableMapOf<String, Job>()
+    private val activeJobs = ConcurrentHashMap<String, Deferred<Boolean>>()
 
     /** Démarre (ou reprend) le téléchargement d'une tâche. Idempotent si déjà en cours. */
     fun start(task: DownloadTask) {
-        if (activeJobs.containsKey(task.id)) return
-
-        activeJobs[task.id] = scope.launch {
-            semaphore.withPermit {
-                runTask(task)
-            }
-            activeJobs.remove(task.id)
-        }
+        ensureStarted(task)
     }
+
+    /**
+     * Exécute la tâche jusqu'à complétion (ou échec définitif) et attend le résultat —
+     * utilisé par `ChapterDownloadWorker` (WorkManager), qui a besoin d'un résultat
+     * synchrone pour informer le système du succès/échec. Si la tâche tourne déjà en
+     * mémoire (app au premier plan, démarrée via [start]), rejoint simplement ce même
+     * job plutôt que de retélécharger les mêmes pages en double.
+     */
+    suspend fun runToCompletion(task: DownloadTask): Boolean = ensureStarted(task).await()
+
+    private fun ensureStarted(task: DownloadTask): Deferred<Boolean> =
+        activeJobs.computeIfAbsent(task.id) {
+            scope.async {
+                try {
+                    semaphore.withPermit { runTask(task) }
+                } finally {
+                    activeJobs.remove(task.id)
+                }
+            }
+        }
 
     fun pause(taskId: String) {
         activeJobs.remove(taskId)?.cancel()
@@ -56,7 +73,7 @@ class DownloadWorker(
         localDataSource.delete(taskId)
     }
 
-    private suspend fun runTask(task: DownloadTask) {
+    private suspend fun runTask(task: DownloadTask): Boolean {
         localDataSource.updateStatus(task.id, DownloadStatus.RUNNING, error = null)
 
         var downloaded = task.downloadedPages
@@ -64,13 +81,14 @@ class DownloadWorker(
             val success = downloadPageWithRetry(task, pageIndex)
             if (!success) {
                 localDataSource.updateStatus(task.id, DownloadStatus.FAILED, DownloadError.Network)
-                return
+                return false
             }
             downloaded += 1
             localDataSource.updateProgress(task.id, downloaded)
         }
 
         localDataSource.updateStatus(task.id, DownloadStatus.COMPLETED, error = null)
+        return true
     }
 
     private suspend fun downloadPageWithRetry(task: DownloadTask, pageIndex: Int): Boolean {

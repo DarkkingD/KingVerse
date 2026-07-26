@@ -1,0 +1,4 @@
+-- Migration v5 -> v6 : ajout de la colonne local_file_path à source (rechargement des
+-- extensions installées manuellement au redémarrage de l'app, 06_Extensions.md §6-§8).
+-- Nullable : pas de valeur par défaut nécessaire pour ALTER TABLE ADD COLUMN dans ce cas.
+ALTER TABLE source ADD COLUMN local_file_path TEXT;

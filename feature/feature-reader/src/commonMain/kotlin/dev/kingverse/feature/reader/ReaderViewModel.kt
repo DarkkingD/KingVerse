@@ -38,7 +38,7 @@ class ReaderViewModel(
     private val getChapterPages: GetChapterPagesUseCase,
     private val saveReadingProgress: SaveReadingProgressUseCase,
     private val computePreloadWindow: ComputePreloadWindowUseCase,
-    private val pageLoader: PageLoader,
+    internal val pageLoader: PageLoader,
     private val repository: ReaderRepository,
     private val observeReadingSettings: ObserveReadingSettingsUseCase,
     private val scope: CoroutineScope,

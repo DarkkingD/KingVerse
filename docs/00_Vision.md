@@ -77,11 +77,7 @@ KingVerse doit devenir :
 4. **Performance mesurée, pas supposée** : chaque optimisation est justifiée par un cas d'usage réel (voir `10_Performance.md`).
 5. **Respect du modèle open-source** : inspiration conceptuelle uniquement, aucune reprise de code tiers (voir note légale ci-dessous).
 
-## 8. Note Légale et Éthique sur les Sources de Contenu
-
-KingVerse est un **lecteur** : l'application elle-même ne fournit aucun contenu protégé par le droit d'auteur. Le système d'extensions est une architecture technique neutre, comparable à un navigateur web ou un agrégateur RSS. La responsabilité du contenu agrégé par une extension tierce relève de l'éditeur de cette extension et de l'utilisateur qui choisit de l'installer. La documentation produite ici se concentre exclusivement sur l'architecture logicielle (lecteur, cache, base de données, UI, sécurité du sandbox) et ne contient et ne contiendra aucune liste de sources, aucun code de scraping ciblant un site précis, ni aucune instruction facilitant l'accès à du contenu protégé sans autorisation. Les développeurs souhaitant publier des extensions restent seuls responsables de la légalité de leurs sources.
-
-## 9. Objectifs Mesurables (KPIs Techniques)
+## 8. Objectifs Mesurables (KPIs Techniques)
 
 - Temps de démarrage à froid < 800 ms (mobile), < 500 ms (desktop)
 - Temps de chargement d'une page manga depuis le cache < 50 ms
@@ -90,6 +86,6 @@ KingVerse est un **lecteur** : l'application elle-même ne fournit aucun contenu
 - Couverture de tests unitaires > 75% sur les modules `core` et `domain`
 - Temps d'intégration d'une nouvelle extension (côté dev) < 1 jour avec le SDK fourni
 
-## 10. Document Suivant
+## 9. Document Suivant
 
 ➡️ `01_PRD.md` — Product Requirements Document détaillant les fonctionnalités, user stories et critères d'acceptation.

@@ -1,4 +1,20 @@
 -- Schéma : 07_Database.md §3.8, étendu en 06_Extensions.md (Phase 1 : extension de référence)
+--
+-- pinned_key_fingerprint : empreinte de la clé publique ayant signé le package installé
+-- (09_Security.md §4, épinglage TOFU) — NULL pour l'extension bundlée (aucune vérification
+-- de signature, confiance intrinsèque), renseignée pour toute extension installée depuis
+-- le dépôt/catalogue. Survit volontairement à une désinstallation : une réinstallation doit
+-- continuer à exiger la même clé, pour ne pas permettre à un dépôt compromis de repasser
+-- inaperçu par un simple cycle désinstaller/réinstaller.
+--
+-- local_file_path : chemin du fichier .jar choisi manuellement ("Depuis un fichier"),
+-- pour pouvoir recharger l'extension dans l'ExtensionRegistry (en mémoire, jamais
+-- persisté lui-même) à chaque redémarrage de l'app — sans ça, une extension
+-- manuellement installée redevient invisible pour la recherche/le sandbox dès que le
+-- process redémarre, même si elle reste listée "Active" en base (bug réel corrigé ici :
+-- seule l'extension bundlée était rechargée au démarrage, jamais les autres).
+-- NULL pour l'extension bundlée et les extensions du catalogue (rechargeables sans
+-- fichier, via leur seul id — voir ExtensionRepositoryImpl.ensureReloaded).
 CREATE TABLE source (
     id TEXT NOT NULL PRIMARY KEY,
     name TEXT NOT NULL,
@@ -6,14 +22,29 @@ CREATE TABLE source (
     api_version INTEGER NOT NULL,
     status TEXT NOT NULL, -- ACTIVE, DISABLED, ERROR
     permissions TEXT NOT NULL DEFAULT '', -- permissions déclarées, séparées par des virgules (06_Extensions.md §4.2)
-    consecutive_timeouts INTEGER NOT NULL DEFAULT 0
+    consecutive_timeouts INTEGER NOT NULL DEFAULT 0,
+    pinned_key_fingerprint TEXT,
+    local_file_path TEXT
 );
 
+-- La sous-requête relit les valeurs existantes avant que INSERT OR REPLACE ne supprime
+-- puis recrée la ligne : sans elle, chaque rafraîchissement de statut effacerait
+-- pinned_key_fingerprint/local_file_path. (`ON CONFLICT ... DO UPDATE` aurait été plus
+-- direct, mais n'est pas supporté par le dialecte SQLite ciblé par SQLDelight dans ce
+-- projet — 3.18, antérieur à l'introduction d'UPSERT en 3.24.) Le paramètre nommé `:id`
+-- n'est donc répété qu'une fois côté Kotlin malgré ses usages multiples dans la requête.
 insertOrReplace:
-INSERT OR REPLACE INTO source(id, name, version, api_version, status, permissions, consecutive_timeouts)
-VALUES (?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO source(id, name, version, api_version, status, permissions, consecutive_timeouts, pinned_key_fingerprint, local_file_path)
+VALUES (
+    :id, :name, :version, :api_version, :status, :permissions, :consecutive_timeouts,
+    (SELECT pinned_key_fingerprint FROM source WHERE id = :id),
+    (SELECT local_file_path FROM source WHERE id = :id)
+);
 
 observeAll:
+SELECT * FROM source ORDER BY name ASC;
+
+selectAllOnce:
 SELECT * FROM source ORDER BY name ASC;
 
 setStatus:
@@ -21,3 +52,15 @@ UPDATE source SET status = ? WHERE id = ?;
 
 deleteById:
 DELETE FROM source WHERE id = ?;
+
+selectPinnedKeyFingerprint:
+SELECT pinned_key_fingerprint FROM source WHERE id = ?;
+
+setPinnedKeyFingerprint:
+UPDATE source SET pinned_key_fingerprint = ? WHERE id = ?;
+
+selectLocalFilePath:
+SELECT local_file_path FROM source WHERE id = ?;
+
+setLocalFilePath:
+UPDATE source SET local_file_path = ? WHERE id = ?;

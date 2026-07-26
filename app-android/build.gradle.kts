@@ -8,12 +8,26 @@
 // déclarent `androidTarget()`. Utiliser `androidTarget()` ici imposerait la
 // convention de dossier `src/androidMain/...` alors que le module suit à juste
 // titre la convention Android classique `src/main/...`.
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.kotlinAndroid)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
 }
+
+// Signature de release (voir README "Build de release" pour la procédure complète) :
+// keystore.properties n'est jamais commité (.gitignore) — chaque développeur/CI fournit
+// le sien à côté de keystore.properties.example. Absent (poste de dev sans clé de prod),
+// le build "release" retombe sur la signature debug : ça compile et s'installe toujours,
+// mais ce n'est PAS un artefact à publier tel quel sur le Play Store.
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) load(FileInputStream(keystorePropertiesFile))
+}
+val hasReleaseSigningConfig = keystorePropertiesFile.exists()
 
 android {
     namespace = "dev.kingverse.android"
@@ -35,6 +49,30 @@ android {
     buildFeatures {
         compose = true
     }
+
+    signingConfigs {
+        if (hasReleaseSigningConfig) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = if (hasReleaseSigningConfig) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+        }
+    }
 }
 
 kotlin {
@@ -45,6 +83,7 @@ dependencies {
     implementation(project(":core:core-common"))
     implementation(project(":core:core-ui"))
     implementation(project(":core:core-database"))
+    implementation(project(":core:core-network"))
     implementation(project(":domain:domain-library"))
     implementation(project(":data:data-library"))
     implementation(project(":feature:feature-library"))
@@ -59,6 +98,9 @@ dependencies {
     implementation(project(":data:data-download"))
     implementation(project(":feature:feature-downloads"))
     implementation(project(":feature:feature-settings"))
+    implementation(project(":domain:domain-search"))
+    implementation(project(":data:data-search"))
+    implementation(project(":feature:feature-search"))
 
     implementation(compose.runtime)
     implementation(compose.material3)
