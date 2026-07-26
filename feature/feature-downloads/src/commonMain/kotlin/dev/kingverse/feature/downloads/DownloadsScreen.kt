@@ -27,6 +27,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.kingverse.core.ui.theme.CoreUiStrings
+import dev.kingverse.core.ui.theme.LocalAppLanguage
 import dev.kingverse.domain.download.DownloadStatus
 import dev.kingverse.domain.download.DownloadTask
 
@@ -38,14 +40,15 @@ import dev.kingverse.domain.download.DownloadTask
 @Composable
 fun DownloadsScreen(viewModel: DownloadsViewModel, modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
     val state by viewModel.state.collectAsState()
+    val language = LocalAppLanguage.current
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Téléchargements") },
+                title = { Text(DownloadsStrings.title(language)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Retour")
+                        Icon(Icons.Filled.ArrowBack, contentDescription = CoreUiStrings.back(language))
                     }
                 },
                 actions = {
@@ -54,7 +57,7 @@ fun DownloadsScreen(viewModel: DownloadsViewModel, modifier: Modifier = Modifier
                     // le même seuil "jours" que celui réglé dans Paramètres — pas d'effet
                     // si l'utilisateur a choisi "Jamais".
                     TextButton(onClick = { viewModel.onEvent(DownloadsEvent.CleanupReadDownloads) }) {
-                        Text("Nettoyer les chapitres lus")
+                        Text(DownloadsStrings.cleanupReadDownloads(language))
                     }
                 },
             )
@@ -74,9 +77,10 @@ fun DownloadsScreen(viewModel: DownloadsViewModel, modifier: Modifier = Modifier
 
 @Composable
 private fun DownloadsList(tasks: List<DownloadTask>, onEvent: (DownloadsEvent) -> Unit, modifier: Modifier = Modifier) {
+    val language = LocalAppLanguage.current
     if (tasks.isEmpty()) {
         Column(modifier = modifier.padding(24.dp)) {
-            Text("Aucun téléchargement en cours.", style = MaterialTheme.typography.bodyLarge)
+            Text(DownloadsStrings.noDownloadsInProgress(language), style = MaterialTheme.typography.bodyLarge)
         }
         return
     }
@@ -87,10 +91,11 @@ private fun DownloadsList(tasks: List<DownloadTask>, onEvent: (DownloadsEvent) -
 
 @Composable
 private fun DownloadCard(task: DownloadTask, onEvent: (DownloadsEvent) -> Unit) {
+    val language = LocalAppLanguage.current
     Card(modifier = Modifier.fillMaxWidth().padding(4.dp)) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(task.chapterId, style = MaterialTheme.typography.titleMedium)
-            Text(task.status.label(), style = MaterialTheme.typography.bodySmall)
+            Text(DownloadsStrings.statusLabel(language, task.status), style = MaterialTheme.typography.bodySmall)
 
             if (task.totalPages > 0) {
                 LinearProgressIndicator(
@@ -98,7 +103,7 @@ private fun DownloadCard(task: DownloadTask, onEvent: (DownloadsEvent) -> Unit) 
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 )
                 Text(
-                    "${task.downloadedPages} / ${task.totalPages} pages",
+                    DownloadsStrings.pagesProgress(language, task.downloadedPages, task.totalPages),
                     style = MaterialTheme.typography.labelSmall,
                 )
             }
@@ -106,24 +111,15 @@ private fun DownloadCard(task: DownloadTask, onEvent: (DownloadsEvent) -> Unit) 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                 when (task.status) {
                     DownloadStatus.RUNNING, DownloadStatus.QUEUED ->
-                        TextButton(onClick = { onEvent(DownloadsEvent.Pause(task.id)) }) { Text("Pause") }
+                        TextButton(onClick = { onEvent(DownloadsEvent.Pause(task.id)) }) { Text(DownloadsStrings.pause(language)) }
                     DownloadStatus.PAUSED, DownloadStatus.FAILED ->
-                        TextButton(onClick = { onEvent(DownloadsEvent.Resume(task.id)) }) { Text("Reprendre") }
+                        TextButton(onClick = { onEvent(DownloadsEvent.Resume(task.id)) }) { Text(DownloadsStrings.resume(language)) }
                     else -> Unit
                 }
                 if (task.status != DownloadStatus.COMPLETED) {
-                    TextButton(onClick = { onEvent(DownloadsEvent.Cancel(task.id)) }) { Text("Annuler") }
+                    TextButton(onClick = { onEvent(DownloadsEvent.Cancel(task.id)) }) { Text(DownloadsStrings.cancel(language)) }
                 }
             }
         }
     }
-}
-
-private fun DownloadStatus.label(): String = when (this) {
-    DownloadStatus.QUEUED -> "En attente"
-    DownloadStatus.RUNNING -> "Téléchargement..."
-    DownloadStatus.PAUSED -> "En pause"
-    DownloadStatus.COMPLETED -> "Terminé"
-    DownloadStatus.FAILED -> "Échec"
-    DownloadStatus.CANCELLED -> "Annulé"
 }

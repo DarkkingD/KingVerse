@@ -1,0 +1,3 @@
+-- Migration v9 -> v10 : ajout de la colonne app_language à reader_settings (i18n,
+-- 01_PRD.md §5 : "FR/EN au lancement"). Même mécanisme que 2.sqm/6.sqm/8.sqm.
+ALTER TABLE reader_settings ADD COLUMN app_language TEXT NOT NULL DEFAULT 'FR';

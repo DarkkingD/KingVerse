@@ -17,6 +17,7 @@ kotlin {
             implementation(project(":core:core-common"))
             implementation(project(":core:core-ui"))
             implementation(project(":domain:domain-download"))
+            implementation(project(":domain:domain-reader"))
             implementation(compose.runtime)
             implementation(compose.foundation)
             implementation(compose.material3)

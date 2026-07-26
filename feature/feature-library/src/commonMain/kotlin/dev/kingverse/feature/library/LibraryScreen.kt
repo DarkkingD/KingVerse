@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import dev.kingverse.core.ui.components.EmptyState
 import dev.kingverse.core.ui.components.ErrorState
 import dev.kingverse.core.ui.components.MangaCard
+import dev.kingverse.core.ui.theme.LocalAppLanguage
 import dev.kingverse.domain.library.LibraryEntry
 import dev.kingverse.domain.library.LibrarySortOrder
 import dev.kingverse.domain.library.MangaStatus
@@ -65,24 +66,25 @@ fun LibraryScreen(
     showTopBarActions: Boolean = true,
 ) {
     val state by viewModel.state.collectAsState()
+    val language = LocalAppLanguage.current
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Bibliothèque") },
+                title = { Text(LibraryStrings.title(language)) },
                 actions = {
                     // US-B3 : vérification manuelle des nouveaux chapitres, toujours
                     // visible (pas seulement showTopBarActions) — action, pas un point
                     // de navigation dupliqué par la sidebar Desktop.
                     TextButton(onClick = { viewModel.onEvent(LibraryEvent.CheckForNewChapters) }) {
-                        Text("Vérifier les nouveaux chapitres")
+                        Text(LibraryStrings.checkNewChapters(language))
                     }
                     if (showTopBarActions) {
-                        TextButton(onClick = onOpenSearch) { Text("Recherche") }
-                        TextButton(onClick = onOpenCollections) { Text("Collections") }
-                        TextButton(onClick = onOpenDownloads) { Text("Téléchargements") }
-                        TextButton(onClick = onOpenExtensions) { Text("Extensions") }
-                        TextButton(onClick = onOpenSettings) { Text("Paramètres") }
+                        TextButton(onClick = onOpenSearch) { Text(LibraryStrings.search(language)) }
+                        TextButton(onClick = onOpenCollections) { Text(LibraryStrings.collections(language)) }
+                        TextButton(onClick = onOpenDownloads) { Text(LibraryStrings.downloads(language)) }
+                        TextButton(onClick = onOpenExtensions) { Text(LibraryStrings.extensions(language)) }
+                        TextButton(onClick = onOpenSettings) { Text(LibraryStrings.settings(language)) }
                     }
                 },
             )
@@ -92,7 +94,7 @@ fun LibraryScreen(
             // showTopBarActions : c'est une action, pas un point de navigation dupliqué
             // par la sidebar Desktop.
             ExtendedFloatingActionButton(onClick = onImportLocalFile) {
-                Text("Importer un fichier")
+                Text(LibraryStrings.importFile(language))
             }
         },
         modifier = modifier,
@@ -104,12 +106,12 @@ fun LibraryScreen(
             when (val current = state) {
                 is LibraryUiState.Loading -> CircularProgressIndicator()
                 is LibraryUiState.Empty -> EmptyLibraryContent(
-                    message = current.message,
+                    message = LibraryStrings.emptyLibraryMessage(language),
                     onOpenDemoReader = onOpenDemoReader,
                     onEnqueueDemoDownload = onEnqueueDemoDownload,
                     onAddDemoMangaToLibrary = onAddDemoMangaToLibrary,
                 )
-                is LibraryUiState.Error -> ErrorState(message = "Une erreur est survenue (${current.type})")
+                is LibraryUiState.Error -> ErrorState(message = LibraryStrings.errorOccurred(language, current.type))
                 is LibraryUiState.Content -> Column(modifier = Modifier.fillMaxSize()) {
                     LibraryFilterRow(sortOrder = current.sortOrder, selectedStatuses = current.filter.statuses, onEvent = viewModel::onEvent)
                     LibraryGrid(
@@ -141,14 +143,15 @@ private fun EmptyLibraryContent(
             // Démonstration du moteur de lecture, du téléchargement et de la
             // bibliothèque tant qu'aucune extension réelle ne l'alimente
             // (Phase 2, voir 13_Roadmap.md §3-4).
+            val language = LocalAppLanguage.current
             OutlinedButton(onClick = onAddDemoMangaToLibrary) {
-                Text("Ajouter la série de démonstration à la bibliothèque")
+                Text(LibraryStrings.addDemoMangaToLibrary(language))
             }
             OutlinedButton(onClick = onOpenDemoReader) {
-                Text("Ouvrir le chapitre de démonstration")
+                Text(LibraryStrings.openDemoReader(language))
             }
             OutlinedButton(onClick = onEnqueueDemoDownload) {
-                Text("Télécharger le chapitre de démonstration")
+                Text(LibraryStrings.enqueueDemoDownload(language))
             }
         }
     }
@@ -165,41 +168,38 @@ private fun LibraryFilterRow(
     selectedStatuses: Set<MangaStatus>,
     onEvent: (LibraryEvent) -> Unit,
 ) {
+    val language = LocalAppLanguage.current
     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = sortOrder == LibrarySortOrder.TITLE_ASC,
                 onClick = { onEvent(LibraryEvent.ChangeSortOrder(LibrarySortOrder.TITLE_ASC)) },
-                label = { Text("A-Z") },
+                label = { Text(LibraryStrings.sortAZ(language)) },
             )
             FilterChip(
                 selected = sortOrder == LibrarySortOrder.RECENTLY_ADDED,
                 onClick = { onEvent(LibraryEvent.ChangeSortOrder(LibrarySortOrder.RECENTLY_ADDED)) },
-                label = { Text("Récemment ajouté") },
+                label = { Text(LibraryStrings.sortRecentlyAdded(language)) },
             )
             FilterChip(
                 selected = sortOrder == LibrarySortOrder.STATUS,
                 onClick = { onEvent(LibraryEvent.ChangeSortOrder(LibrarySortOrder.STATUS)) },
-                label = { Text("Statut") },
+                label = { Text(LibraryStrings.sortStatus(language)) },
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-            statusFilterLabels.forEach { (status, label) ->
+            statusFilterOptions.forEach { status ->
                 FilterChip(
                     selected = status in selectedStatuses,
                     onClick = { onEvent(LibraryEvent.ToggleStatusFilter(status)) },
-                    label = { Text(label) },
+                    label = { Text(LibraryStrings.statusLabel(language, status)) },
                 )
             }
         }
     }
 }
 
-private val statusFilterLabels = listOf(
-    MangaStatus.ONGOING to "En cours",
-    MangaStatus.COMPLETED to "Terminé",
-    MangaStatus.HIATUS to "En pause",
-)
+private val statusFilterOptions = listOf(MangaStatus.ONGOING, MangaStatus.COMPLETED, MangaStatus.HIATUS)
 
 /**
  * Grille de couvertures (03_UI_UX.md §3.1 : "mobile : 3 colonnes, desktop : adaptatif

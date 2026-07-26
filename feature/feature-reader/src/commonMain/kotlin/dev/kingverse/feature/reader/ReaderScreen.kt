@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import dev.kingverse.core.ui.theme.CoreUiStrings
+import dev.kingverse.core.ui.theme.LocalAppLanguage
 import dev.kingverse.domain.reader.ChapterPage
 import dev.kingverse.domain.reader.ColorFilter
 import dev.kingverse.domain.reader.PageLoadStatus
@@ -65,6 +67,7 @@ fun ReaderScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val nextChapterId by viewModel.navigateToNextChapter.collectAsState()
+    val language = LocalAppLanguage.current
 
     LaunchedEffect(nextChapterId) {
         nextChapterId?.let(onNextChapter)
@@ -73,8 +76,8 @@ fun ReaderScreen(
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         when (val current = state) {
             is ReaderUiState.Loading -> CircularProgressIndicator()
-            is ReaderUiState.EmptyChapter -> EmptyChapterMessage()
-            is ReaderUiState.Error -> Text("Erreur : ${current.message}")
+            is ReaderUiState.EmptyChapter -> EmptyChapterMessage(language)
+            is ReaderUiState.Error -> Text(ReaderStrings.error(language, current.message))
             is ReaderUiState.Content -> when (current.settings.mode) {
                 ReadingMode.PAGE -> PageModeReader(
                     current,
@@ -96,16 +99,16 @@ fun ReaderScreen(
             colors = IconButtonDefaults.iconButtonColors(containerColor = Color.Black.copy(alpha = 0.35f)),
             modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
         ) {
-            Icon(Icons.Filled.ArrowBack, contentDescription = "Retour", tint = Color.White)
+            Icon(Icons.Filled.ArrowBack, contentDescription = CoreUiStrings.back(language), tint = Color.White)
         }
     }
 }
 
 @Composable
-private fun EmptyChapterMessage() {
+private fun EmptyChapterMessage(language: dev.kingverse.core.common.AppLanguage) {
     // 04_Reader.md §9 : message d'erreur explicite si la source retourne 0 page.
     Text(
-        text = "Ce chapitre ne contient aucune page. Vérifiez la source ou réessayez plus tard.",
+        text = ReaderStrings.emptyChapterMessage(language),
         style = MaterialTheme.typography.bodyLarge,
         modifier = Modifier.padding(24.dp),
     )
@@ -183,7 +186,7 @@ private fun PageContent(page: ChapterPage, pageLoader: PageLoader, colorFilter: 
         when (page.status) {
             PageLoadStatus.READY -> ReadyPageContent(page, pageLoader, colorFilter)
             PageLoadStatus.LOADING, PageLoadStatus.NOT_LOADED -> CircularProgressIndicator()
-            PageLoadStatus.ERROR -> ErrorPagePlaceholder(onRetry)
+            PageLoadStatus.ERROR -> ErrorPagePlaceholder(onRetry, LocalAppLanguage.current)
         }
     }
 }
@@ -202,6 +205,7 @@ private fun PageContent(page: ChapterPage, pageLoader: PageLoader, colorFilter: 
  */
 @Composable
 private fun ReadyPageContent(page: ChapterPage, pageLoader: PageLoader, colorFilter: ColorFilter) {
+    val language = LocalAppLanguage.current
     val bytesFlow = remember(page.chapterId, page.index) { pageLoader.observePageBytes(page.chapterId, page.index) }
     val bytes by bytesFlow.collectAsState()
     val imageBitmap = produceState<ImageBitmap?>(initialValue = null, bytes) {
@@ -211,14 +215,14 @@ private fun ReadyPageContent(page: ChapterPage, pageLoader: PageLoader, colorFil
     if (imageBitmap != null) {
         Image(
             bitmap = imageBitmap,
-            contentDescription = "Page ${page.index + 1}",
+            contentDescription = ReaderStrings.pagePlaceholder(language, page.index + 1),
             modifier = Modifier.fillMaxWidth(),
             contentScale = ContentScale.FillWidth,
             colorFilter = colorFilter.toComposeColorFilter(),
         )
     } else {
         // Page distante simulée (Phase 2) ou décodage en échec : espace réservé texte.
-        Text("Page ${page.index + 1}")
+        Text(ReaderStrings.pagePlaceholder(language, page.index + 1))
     }
 }
 
@@ -249,13 +253,13 @@ private fun ColorFilter.toComposeColorFilter(): ComposeColorFilter? = when (this
 }
 
 @Composable
-private fun ErrorPagePlaceholder(onRetry: () -> Unit) {
+private fun ErrorPagePlaceholder(onRetry: () -> Unit, language: dev.kingverse.core.common.AppLanguage) {
     // 04_Reader.md §9 : placeholder avec bouton retry individuel, sans bloquer les autres pages.
     Row(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Page indisponible")
-        Button(onClick = onRetry) { Text("Réessayer") }
+        Text(ReaderStrings.pageUnavailable(language))
+        Button(onClick = onRetry) { Text(CoreUiStrings.retry(language)) }
     }
 }

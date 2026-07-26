@@ -20,19 +20,21 @@ CREATE TABLE reader_settings (
     -- ReadingSettings.cleanupAfterDays. 0 = désactivé.
     cleanup_after_days INTEGER NOT NULL DEFAULT 30,
     -- Taille de police de l'interface (accessibilité) — voir ReadingSettings.fontScale.
-    font_scale REAL NOT NULL DEFAULT 1.0
+    font_scale REAL NOT NULL DEFAULT 1.0,
+    -- Langue d'affichage (i18n) — voir ReadingSettings.appLanguage.
+    app_language TEXT NOT NULL DEFAULT 'FR'
 );
 
 -- Ligne par défaut pré-remplie dès la création de la table (nouvelle installation),
 -- pour que selectDefault ne retourne jamais aucune ligne (voir aussi 1.sqm/2.sqm pour le
 -- même effet lors d'une mise à jour d'une base existante). Valeurs alignées sur les
 -- défauts de ReadingSettings côté Kotlin (domain-reader).
-INSERT OR IGNORE INTO reader_settings(id, mode, direction, fit_mode, double_page, webtoon_spacing_dp, color_filter, preload_ahead, preload_behind, theme_mode, cleanup_after_days, font_scale)
-VALUES ('default', 'PAGE', 'RTL', 'FIT_WIDTH', 'AUTO', 0, 'NONE', 2, 1, 'DARK', 30, 1.0);
+INSERT OR IGNORE INTO reader_settings(id, mode, direction, fit_mode, double_page, webtoon_spacing_dp, color_filter, preload_ahead, preload_behind, theme_mode, cleanup_after_days, font_scale, app_language)
+VALUES ('default', 'PAGE', 'RTL', 'FIT_WIDTH', 'AUTO', 0, 'NONE', 2, 1, 'DARK', 30, 1.0, 'FR');
 
 selectDefault:
 SELECT * FROM reader_settings WHERE id = 'default';
 
 upsert:
-INSERT OR REPLACE INTO reader_settings(id, mode, direction, fit_mode, double_page, webtoon_spacing_dp, color_filter, preload_ahead, preload_behind, theme_mode, cleanup_after_days, font_scale)
-VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO reader_settings(id, mode, direction, fit_mode, double_page, webtoon_spacing_dp, color_filter, preload_ahead, preload_behind, theme_mode, cleanup_after_days, font_scale, app_language)
+VALUES ('default', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);

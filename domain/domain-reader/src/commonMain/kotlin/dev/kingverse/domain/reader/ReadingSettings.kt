@@ -1,5 +1,7 @@
 package dev.kingverse.domain.reader
 
+import dev.kingverse.core.common.AppLanguage
+
 /** Mode d'affichage du chapitre — 04_Reader.md §2. */
 enum class ReadingMode { PAGE, WEBTOON }
 
@@ -52,4 +54,6 @@ data class ReadingSettings(
      * `1.0` = taille par défaut du thème.
      */
     val fontScale: Float = 1f,
+    /** Langue d'affichage de l'interface (i18n, 01_PRD.md §5 : "FR/EN au lancement"). */
+    val appLanguage: AppLanguage = AppLanguage.FR,
 )

@@ -39,11 +39,14 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import dev.kingverse.core.common.initKoin
 import dev.kingverse.core.common.KvResult
+import dev.kingverse.core.common.Localized
 import dev.kingverse.core.database.DatabaseDriverFactory
 import dev.kingverse.core.database.KingVerseDatabase
 import dev.kingverse.core.network.networkModule
 import dev.kingverse.core.ui.navigation.Route
+import dev.kingverse.core.ui.theme.CoreUiStrings
 import dev.kingverse.core.ui.theme.KingVerseTheme
+import dev.kingverse.core.ui.theme.LocalAppLanguage
 import dev.kingverse.data.download.BackgroundDownloadScheduler
 import dev.kingverse.data.download.NoOpBackgroundDownloadScheduler
 import dev.kingverse.data.download.downloadDataModule
@@ -109,6 +112,7 @@ import dev.kingverse.feature.library.LibraryScreen
 import dev.kingverse.feature.library.LibraryViewModel
 import dev.kingverse.feature.library.SeriesDetailScreen
 import dev.kingverse.feature.library.SeriesDetailViewModel
+import dev.kingverse.feature.library.LibraryStrings
 import dev.kingverse.feature.library.libraryFeatureModule
 import dev.kingverse.feature.reader.ReaderEvent
 import dev.kingverse.feature.reader.ReaderScreen
@@ -192,7 +196,11 @@ fun main() = application {
         val koin = GlobalContext.get()
         val themeSettingsFlow = remember { koin.get<ObserveReadingSettingsUseCase>()() }
         val themeSettings by themeSettingsFlow.collectAsState(initial = ReadingSettings())
-        KingVerseTheme(useDarkTheme = themeSettings.themeMode == AppThemeMode.DARK, fontScale = themeSettings.fontScale) {
+        KingVerseTheme(
+            useDarkTheme = themeSettings.themeMode == AppThemeMode.DARK,
+            fontScale = themeSettings.fontScale,
+            appLanguage = themeSettings.appLanguage,
+        ) {
             KingVerseNavHost(koin = koin)
         }
     }
@@ -247,28 +255,30 @@ private fun handleGlobalKeyboardShortcut(
     return false
 }
 
-private data class SidebarDestination(val route: Route, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+private data class SidebarDestination(val route: Route, val label: Localized, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
 private val SIDEBAR_DESTINATIONS = listOf(
-    SidebarDestination(Route.Library, "Bibliothèque", Icons.Filled.LibraryBooks),
-    SidebarDestination(Route.Search, "Recherche", Icons.Filled.Search),
-    SidebarDestination(Route.Collections, "Collections", Icons.Filled.Collections),
-    SidebarDestination(Route.Downloads, "Téléchargements", Icons.Filled.CloudDownload),
-    SidebarDestination(Route.Extensions, "Extensions", Icons.Filled.Extension),
-    SidebarDestination(Route.Settings, "Paramètres", Icons.Filled.Settings),
+    SidebarDestination(Route.Library, LibraryStrings.title, Icons.Filled.LibraryBooks),
+    SidebarDestination(Route.Search, LibraryStrings.search, Icons.Filled.Search),
+    SidebarDestination(Route.Collections, LibraryStrings.collections, Icons.Filled.Collections),
+    SidebarDestination(Route.Downloads, LibraryStrings.downloads, Icons.Filled.CloudDownload),
+    SidebarDestination(Route.Extensions, LibraryStrings.extensions, Icons.Filled.Extension),
+    SidebarDestination(Route.Settings, LibraryStrings.settings, Icons.Filled.Settings),
 )
 
 /** Sidebar de navigation persistante (03_UI_UX.md §4), toujours visible sur Desktop. */
 @Composable
 private fun DesktopSidebar(currentRoute: Route, onNavigate: (Route) -> Unit) {
+    val language = LocalAppLanguage.current
     NavigationRail(modifier = Modifier.fillMaxHeight()) {
         SIDEBAR_DESTINATIONS.forEach { destination ->
             val selected = currentRoute::class == destination.route::class
+            val label = destination.label(language)
             NavigationRailItem(
                 selected = selected,
                 onClick = { onNavigate(destination.route) },
-                icon = { Icon(destination.icon, contentDescription = destination.label) },
-                label = { Text(destination.label) },
+                icon = { Icon(destination.icon, contentDescription = label) },
+                label = { Text(label) },
             )
         }
     }
@@ -292,10 +302,11 @@ private fun KingVerseNavHost(koin: Koin) {
     }
 
     importErrorMessage?.let { message ->
+        val language = LocalAppLanguage.current
         AlertDialog(
             onDismissRequest = { importErrorMessage = null },
-            confirmButton = { TextButton(onClick = { importErrorMessage = null }) { Text("OK") } },
-            title = { Text("Import impossible") },
+            confirmButton = { TextButton(onClick = { importErrorMessage = null }) { Text(CoreUiStrings.ok(language)) } },
+            title = { Text(CoreUiStrings.importFailedTitle(language)) },
             text = { Text(message) },
         )
     }

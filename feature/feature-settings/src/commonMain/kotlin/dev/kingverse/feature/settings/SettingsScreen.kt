@@ -24,6 +24,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.kingverse.core.common.AppLanguage
+import dev.kingverse.core.ui.theme.CoreUiStrings
+import dev.kingverse.core.ui.theme.LocalAppLanguage
 import dev.kingverse.domain.reader.AppThemeMode
 import dev.kingverse.domain.reader.ColorFilter
 import dev.kingverse.domain.reader.DoublePageMode
@@ -42,14 +45,15 @@ import dev.kingverse.domain.reader.ReadingSettings
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
     val state by viewModel.state.collectAsState()
+    val language = LocalAppLanguage.current
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Paramètres de lecture") },
+                title = { Text(SettingsStrings.title(language)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Retour")
+                        Icon(Icons.Filled.ArrowBack, contentDescription = CoreUiStrings.back(language))
                     }
                 },
             )
@@ -61,6 +65,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier, 
             is SettingsUiState.Content -> SettingsContent(
                 settings = current.settings,
                 viewModel = viewModel,
+                language = language,
                 modifier = Modifier.fillMaxSize().padding(padding),
             )
         }
@@ -68,75 +73,92 @@ fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier, 
 }
 
 @Composable
-private fun SettingsContent(settings: ReadingSettings, viewModel: SettingsViewModel, modifier: Modifier = Modifier) {
+private fun SettingsContent(
+    settings: ReadingSettings,
+    viewModel: SettingsViewModel,
+    language: AppLanguage,
+    modifier: Modifier = Modifier,
+) {
     LazyColumn(modifier = modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        item {
+            // Langue de l'app (i18n, 01_PRD.md §5) — en tête, au même niveau que le
+            // thème visuel : les deux s'appliquent à toute l'interface via
+            // KingVerseTheme, pas seulement à l'écran Lecteur.
+            SettingsChoiceRow(
+                label = SettingsStrings.language(language),
+                options = AppLanguage.entries,
+                selected = settings.appLanguage,
+                labelFor = { SettingsStrings.appLanguageLabel(language, it) },
+                onSelect = viewModel::setAppLanguage,
+            )
+        }
         item {
             // Thème visuel de l'app (03_UI_UX.md §1.4) — placé en premier, distinct des
             // préférences de lecture ci-dessous (mode/sens/ajustement...) même s'il
             // partage la même ligne persistée par pragmatisme (voir AppThemeMode).
             SettingsChoiceRow(
-                label = "Thème",
+                label = SettingsStrings.theme(language),
                 options = AppThemeMode.entries,
                 selected = settings.themeMode,
-                labelFor = { it.label() },
+                labelFor = { SettingsStrings.themeModeLabel(language, it) },
                 onSelect = viewModel::setThemeMode,
             )
         }
         item {
             SettingsChoiceRow(
-                label = "Mode de lecture",
+                label = SettingsStrings.readingMode(language),
                 options = ReadingMode.entries,
                 selected = settings.mode,
-                labelFor = { it.label() },
+                labelFor = { SettingsStrings.readingModeLabel(language, it) },
                 onSelect = viewModel::setMode,
             )
         }
         item {
             SettingsChoiceRow(
-                label = "Sens de lecture",
+                label = SettingsStrings.readingDirection(language),
                 options = ReadingDirection.entries,
                 selected = settings.direction,
-                labelFor = { it.label() },
+                labelFor = { SettingsStrings.readingDirectionLabel(language, it) },
                 onSelect = viewModel::setDirection,
             )
         }
         item {
             SettingsChoiceRow(
-                label = "Ajustement de page",
+                label = SettingsStrings.pageFit(language),
                 options = FitMode.entries,
                 selected = settings.fitMode,
-                labelFor = { it.label() },
+                labelFor = { SettingsStrings.fitModeLabel(language, it) },
                 onSelect = viewModel::setFitMode,
             )
         }
         item {
             SettingsChoiceRow(
-                label = "Double page",
+                label = SettingsStrings.doublePage(language),
                 options = DoublePageMode.entries,
                 selected = settings.doublePage,
-                labelFor = { it.label() },
+                labelFor = { SettingsStrings.doublePageModeLabel(language, it) },
                 onSelect = viewModel::setDoublePage,
             )
         }
         item {
             SettingsChoiceRow(
-                label = "Filtre couleur",
+                label = SettingsStrings.colorFilter(language),
                 options = ColorFilter.entries,
                 selected = settings.colorFilter,
-                labelFor = { it.label() },
+                labelFor = { SettingsStrings.colorFilterLabel(language, it) },
                 onSelect = viewModel::setColorFilter,
             )
         }
         item {
             PreloadStepper(
-                label = "Pages préchargées en avant",
+                label = SettingsStrings.preloadAhead(language),
                 value = settings.preloadAhead,
                 onValueChange = viewModel::setPreloadAhead,
             )
         }
         item {
             PreloadStepper(
-                label = "Pages préchargées en arrière",
+                label = SettingsStrings.preloadBehind(language),
                 value = settings.preloadBehind,
                 onValueChange = viewModel::setPreloadBehind,
             )
@@ -145,10 +167,10 @@ private fun SettingsContent(settings: ReadingSettings, viewModel: SettingsViewMo
             // US-D3 (05_Downloads.md) : rattaché à ReadingSettings par le même
             // pragmatisme que le thème visuel (voir son KDoc côté domain-reader).
             SettingsChoiceRow(
-                label = "Nettoyage auto des téléchargements lus",
+                label = SettingsStrings.cleanupAfterDays(language),
                 options = CLEANUP_AFTER_DAYS_OPTIONS,
                 selected = settings.cleanupAfterDays,
-                labelFor = { it.cleanupLabel() },
+                labelFor = { SettingsStrings.cleanupDaysLabel(language, it) },
                 onSelect = viewModel::setCleanupAfterDays,
             )
         }
@@ -156,10 +178,10 @@ private fun SettingsContent(settings: ReadingSettings, viewModel: SettingsViewMo
             // Accessibilité (01_PRD.md §5 : "taille de police ajustable") — appliqué à
             // toute l'interface via KingVerseTheme, pas seulement à l'écran Lecteur.
             SettingsChoiceRow(
-                label = "Taille de police",
+                label = SettingsStrings.fontScale(language),
                 options = FONT_SCALE_OPTIONS,
                 selected = settings.fontScale,
-                labelFor = { it.fontScaleLabel() },
+                labelFor = { SettingsStrings.fontScaleLabel(language, it) },
                 onSelect = viewModel::setFontScale,
             )
         }
@@ -168,16 +190,7 @@ private fun SettingsContent(settings: ReadingSettings, viewModel: SettingsViewMo
 
 private val CLEANUP_AFTER_DAYS_OPTIONS = listOf(0, 7, 30, 90)
 
-private fun Int.cleanupLabel(): String = if (this <= 0) "Jamais" else "$this jours"
-
 private val FONT_SCALE_OPTIONS = listOf(0.85f, 1f, 1.15f, 1.3f)
-
-private fun Float.fontScaleLabel(): String = when (this) {
-    0.85f -> "Petite"
-    1f -> "Normale"
-    1.15f -> "Grande"
-    else -> "Très grande"
-}
 
 @Composable
 private fun <T> SettingsChoiceRow(
@@ -218,39 +231,4 @@ private fun PreloadStepper(label: String, value: Int, onValueChange: (Int) -> Un
             IconButton(onClick = { onValueChange(value + 1) }, enabled = value < 5) { Text("+") }
         }
     }
-}
-
-private fun AppThemeMode.label(): String = when (this) {
-    AppThemeMode.DARK -> "Sombre"
-    AppThemeMode.LIGHT -> "Clair"
-}
-
-private fun ReadingMode.label(): String = when (this) {
-    ReadingMode.PAGE -> "Page"
-    ReadingMode.WEBTOON -> "Webtoon"
-}
-
-private fun ReadingDirection.label(): String = when (this) {
-    ReadingDirection.LTR -> "Gauche → Droite"
-    ReadingDirection.RTL -> "Droite → Gauche"
-    ReadingDirection.VERTICAL -> "Vertical"
-}
-
-private fun FitMode.label(): String = when (this) {
-    FitMode.FIT_WIDTH -> "Largeur"
-    FitMode.FIT_HEIGHT -> "Hauteur"
-    FitMode.ORIGINAL -> "Taille réelle"
-}
-
-private fun DoublePageMode.label(): String = when (this) {
-    DoublePageMode.AUTO -> "Auto"
-    DoublePageMode.ALWAYS -> "Toujours"
-    DoublePageMode.NEVER -> "Jamais"
-}
-
-private fun ColorFilter.label(): String = when (this) {
-    ColorFilter.NONE -> "Aucun"
-    ColorFilter.SEPIA -> "Sépia"
-    ColorFilter.GRAYSCALE -> "Niveaux de gris"
-    ColorFilter.DIMMED -> "Assombri"
 }

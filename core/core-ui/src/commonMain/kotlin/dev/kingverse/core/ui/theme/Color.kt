@@ -30,6 +30,16 @@ object KvColors {
     val RoyalVioletLight = Color(0xFFB39DFF)
     val RoyalVioletDark = Color(0xFF4B2ECF)
 
+    /**
+     * Variante très légèrement assombrie de [RoyalViolet], utilisée uniquement comme
+     * `colorScheme.primary` (voir plus bas) : audit de contraste WCAG (01_PRD.md §5,
+     * accessibilité) — texte blanc sur `#7C4DFF` ne tombe qu'à 4.42:1, sous le seuil AA
+     * (4.5:1 pour du texte normal). `#6B3EF0` remonte à 5.4:1, visuellement quasi
+     * identique. [RoyalViolet] reste inchangé pour ses usages décoratifs existants
+     * (ex. fond translucide de `SourceChip`).
+     */
+    val RoyalVioletAccessible = Color(0xFF6B3EF0)
+
     // Doré — accent secondaire, réservé aux éléments de distinction (badges premium,
     // progression complétée, mise en avant d'une collection).
     val Gold = Color(0xFFD4AF37)
@@ -49,14 +59,16 @@ object KvColors {
  * défaut, recommandé pour la lecture prolongée").
  */
 val KingVerseDarkColorScheme = darkColorScheme(
-    primary = KvColors.RoyalViolet,
+    primary = KvColors.RoyalVioletAccessible,
     onPrimary = KvColors.PureWhite,
     primaryContainer = KvColors.RoyalVioletDark,
     onPrimaryContainer = KvColors.PureWhite,
     secondary = KvColors.Gold,
     onSecondary = KvColors.DeepBlack,
     secondaryContainer = KvColors.GoldDark,
-    onSecondaryContainer = KvColors.PureWhite,
+    // DeepBlack, pas PureWhite : #9C7C1F + blanc ne tombe qu'à 3.63:1 (sous le seuil
+    // AA 4.5:1) — audit de contraste. DeepBlack + GoldDark remonte à 5.0:1.
+    onSecondaryContainer = KvColors.DeepBlack,
     tertiary = KvColors.RoyalVioletLight,
     onTertiary = KvColors.DeepBlack,
     background = KvColors.DeepBlack,
@@ -81,7 +93,9 @@ val KingVerseLightColorScheme = lightColorScheme(
     primaryContainer = KvColors.RoyalVioletLight,
     onPrimaryContainer = KvColors.DeepBlack,
     secondary = KvColors.GoldDark,
-    onSecondary = KvColors.PureWhite,
+    // DeepBlack, pas PureWhite : même correctif de contraste que le thème sombre
+    // ci-dessus (#9C7C1F + blanc = 3.63:1, sous le seuil AA).
+    onSecondary = KvColors.DeepBlack,
     secondaryContainer = KvColors.GoldLight,
     onSecondaryContainer = KvColors.DeepBlack,
     background = Color(0xFFFAFAFC),

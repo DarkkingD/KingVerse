@@ -1,5 +1,6 @@
 package dev.kingverse.feature.settings
 
+import dev.kingverse.core.common.AppLanguage
 import dev.kingverse.domain.reader.AppThemeMode
 import dev.kingverse.domain.reader.ColorFilter
 import dev.kingverse.domain.reader.DoublePageMode
@@ -51,4 +52,5 @@ class SettingsViewModel(
     fun setThemeMode(themeMode: AppThemeMode) = update { it.copy(themeMode = themeMode) }
     fun setCleanupAfterDays(days: Int) = update { it.copy(cleanupAfterDays = days) }
     fun setFontScale(scale: Float) = update { it.copy(fontScale = scale) }
+    fun setAppLanguage(language: AppLanguage) = update { it.copy(appLanguage = language) }
 }

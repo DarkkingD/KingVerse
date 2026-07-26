@@ -18,7 +18,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.kingverse.core.ui.theme.CoreUiStrings
 import dev.kingverse.core.ui.theme.KvColors
+import dev.kingverse.core.ui.theme.LocalAppLanguage
 
 /**
  * Note d'implémentation : ce composant n'utilise volontairement aucune icône du pack
@@ -44,6 +46,7 @@ fun ChapterRow(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
 ) {
+    val language = LocalAppLanguage.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -53,8 +56,13 @@ fun ChapterRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            val numberText = if (chapterNumber == chapterNumber.toLong().toDouble()) {
+                chapterNumber.toLong().toString()
+            } else {
+                chapterNumber.toString()
+            }
             Text(
-                text = chapterLabel(chapterNumber, title),
+                text = CoreUiStrings.chapterLabel(language, numberText, title),
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (isRead) {
                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -68,10 +76,10 @@ fun ChapterRow(
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (isDownloaded) {
-                StatusDot(color = KvColors.Gold, contentDescription = "Téléchargé")
+                StatusDot(color = KvColors.Gold, contentDescription = CoreUiStrings.downloaded(language))
             }
             if (isRead) {
-                StatusDot(color = MaterialTheme.colorScheme.onSurfaceVariant, contentDescription = "Lu")
+                StatusDot(color = MaterialTheme.colorScheme.onSurfaceVariant, contentDescription = CoreUiStrings.read(language))
             }
         }
     }
@@ -86,13 +94,4 @@ private fun StatusDot(color: androidx.compose.ui.graphics.Color, contentDescript
             .background(color)
             .semantics { this.contentDescription = contentDescription },
     )
-}
-
-private fun chapterLabel(chapterNumber: Double, title: String?): String {
-    val numberLabel = if (chapterNumber == chapterNumber.toLong().toDouble()) {
-        "Chapitre ${chapterNumber.toLong()}"
-    } else {
-        "Chapitre $chapterNumber"
-    }
-    return if (title.isNullOrBlank()) numberLabel else "$numberLabel — $title"
 }

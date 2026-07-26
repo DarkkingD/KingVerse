@@ -25,6 +25,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.kingverse.core.ui.theme.CoreUiStrings
+import dev.kingverse.core.ui.theme.LocalAppLanguage
 
 /**
  * État vide générique (03_UI_UX.md §2.2 `EmptyState`, §6 : tableau des messages/actions
@@ -79,7 +81,7 @@ fun ErrorState(
             textAlign = TextAlign.Center,
         )
         if (onRetry != null) {
-            OutlinedButton(onClick = onRetry) { Text("Réessayer") }
+            OutlinedButton(onClick = onRetry) { Text(CoreUiStrings.retry(LocalAppLanguage.current)) }
         }
     }
 }

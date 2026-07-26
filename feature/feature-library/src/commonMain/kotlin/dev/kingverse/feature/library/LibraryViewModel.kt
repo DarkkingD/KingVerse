@@ -76,7 +76,7 @@ class LibraryViewModel(
 
     private fun applySortAndFilter(showEmptyIfNoRawEntries: Boolean) {
         if (rawEntries.isEmpty() && showEmptyIfNoRawEntries) {
-            _state.value = LibraryUiState.Empty()
+            _state.value = LibraryUiState.Empty
             return
         }
         _state.value = LibraryUiState.Content(

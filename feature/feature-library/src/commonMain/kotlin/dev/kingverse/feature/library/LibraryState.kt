@@ -11,7 +11,8 @@ import dev.kingverse.domain.library.MangaStatus
  */
 sealed interface LibraryUiState {
     data object Loading : LibraryUiState
-    data class Empty(val message: String = "Votre bibliothèque est vide pour le moment.") : LibraryUiState
+    /** Message affiché (`LibraryStrings.emptyLibraryMessage`) choisi par l'écran, pas ici — i18n (01_PRD.md §5). */
+    data object Empty : LibraryUiState
 
     /**
      * [entries] est déjà triée/filtrée (US-B4) — [sortOrder]/[filter] sont reportés tels

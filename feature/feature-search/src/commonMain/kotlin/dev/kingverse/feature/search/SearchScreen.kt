@@ -33,6 +33,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.kingverse.core.ui.components.EmptyState
 import dev.kingverse.core.ui.components.SourceChip
+import dev.kingverse.core.ui.theme.CoreUiStrings
+import dev.kingverse.core.ui.theme.LocalAppLanguage
 import dev.kingverse.domain.search.AggregatedSeriesResult
 import dev.kingverse.domain.search.SourceMatch
 
@@ -46,14 +48,15 @@ import dev.kingverse.domain.search.SourceMatch
 @Composable
 fun SearchScreen(viewModel: SearchViewModel, modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
     val state by viewModel.state.collectAsState()
+    val language = LocalAppLanguage.current
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Recherche") },
+                title = { Text(SearchStrings.title(language)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Retour")
+                        Icon(Icons.Filled.ArrowBack, contentDescription = CoreUiStrings.back(language))
                     }
                 },
             )
@@ -64,7 +67,7 @@ fun SearchScreen(viewModel: SearchViewModel, modifier: Modifier = Modifier, onBa
             OutlinedTextField(
                 value = state.query,
                 onValueChange = { viewModel.onEvent(SearchEvent.QueryChanged(it)) },
-                label = { Text("Titre de la série") },
+                label = { Text(SearchStrings.titleField(language)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { viewModel.onEvent(SearchEvent.Submit) }),
@@ -83,7 +86,7 @@ fun SearchScreen(viewModel: SearchViewModel, modifier: Modifier = Modifier, onBa
                 state.query.isBlank() && state.recentSearches.isNotEmpty() ->
                     RecentSearchesSection(recentSearches = state.recentSearches, onEvent = viewModel::onEvent)
                 state.results.isEmpty() && state.query.isNotBlank() && !state.isSearching ->
-                    EmptyState(message = "Aucun résultat pour « ${state.query} ».")
+                    EmptyState(message = SearchStrings.noResultsFor(language, state.query))
                 else ->
                     ResultsList(results = state.results, onEvent = viewModel::onEvent)
             }
@@ -93,6 +96,7 @@ fun SearchScreen(viewModel: SearchViewModel, modifier: Modifier = Modifier, onBa
 
 @Composable
 private fun SourceFilterRow(state: SearchUiState, onEvent: (SearchEvent) -> Unit) {
+    val language = LocalAppLanguage.current
     val languages = state.availableSources.map { it.language }.distinct()
     Column(modifier = Modifier.padding(horizontal = 12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -102,7 +106,7 @@ private fun SourceFilterRow(state: SearchUiState, onEvent: (SearchEvent) -> Unit
             FilterChip(
                 selected = state.selectedSourceIds.isEmpty(),
                 onClick = { onEvent(SearchEvent.SelectAllSources) },
-                label = { Text("Toutes") },
+                label = { Text(SearchStrings.allSources(language)) },
             )
             state.availableSources.forEach { source ->
                 FilterChip(
@@ -128,14 +132,15 @@ private fun SourceFilterRow(state: SearchUiState, onEvent: (SearchEvent) -> Unit
 
 @Composable
 private fun RecentSearchesSection(recentSearches: List<String>, onEvent: (SearchEvent) -> Unit) {
+    val language = LocalAppLanguage.current
     Column(modifier = Modifier.padding(12.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Recherches récentes", style = MaterialTheme.typography.titleSmall)
-            TextButton(onClick = { onEvent(SearchEvent.ClearRecentSearches) }) { Text("Effacer") }
+            Text(SearchStrings.recentSearches(language), style = MaterialTheme.typography.titleSmall)
+            TextButton(onClick = { onEvent(SearchEvent.ClearRecentSearches) }) { Text(SearchStrings.clear(language)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             recentSearches.forEach { query ->
@@ -172,12 +177,13 @@ private fun ResultCard(result: AggregatedSeriesResult, onEvent: (SearchEvent) ->
 
 @Composable
 private fun SourceMatchRow(match: SourceMatch, onAdd: () -> Unit) {
+    val language = LocalAppLanguage.current
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SourceChip(sourceName = "${match.sourceName} · ${match.sourceLanguage.uppercase()}")
-        TextButton(onClick = onAdd) { Text("Ajouter") }
+        TextButton(onClick = onAdd) { Text(SearchStrings.add(language)) }
     }
 }

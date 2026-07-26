@@ -25,9 +25,9 @@ import androidx.compose.ui.unit.dp
 import dev.kingverse.core.ui.components.ChapterRow
 import dev.kingverse.core.ui.components.EmptyState
 import dev.kingverse.core.ui.components.ErrorState
+import dev.kingverse.core.ui.theme.CoreUiStrings
+import dev.kingverse.core.ui.theme.LocalAppLanguage
 import dev.kingverse.domain.library.Manga
-import dev.kingverse.domain.library.MangaStatus
-import dev.kingverse.domain.reader.ReaderChapter
 
 /**
  * Fiche série (Route.SeriesDetail, US-B1/E1, Phase 2) : métadonnées et liste de
@@ -45,6 +45,7 @@ fun SeriesDetailScreen(
     onOpenChapter: (chapterId: String, remainingChapterIds: List<String>) -> Unit = { _, _ -> },
 ) {
     val state by viewModel.state.collectAsState()
+    val language = LocalAppLanguage.current
 
     Scaffold(
         topBar = {
@@ -52,7 +53,7 @@ fun SeriesDetailScreen(
                 title = { Text((state as? SeriesDetailUiState.Content)?.manga?.title.orEmpty()) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Retour")
+                        Icon(Icons.Filled.ArrowBack, contentDescription = CoreUiStrings.back(language))
                     }
                 },
             )
@@ -62,7 +63,7 @@ fun SeriesDetailScreen(
         when (val current = state) {
             is SeriesDetailUiState.Loading -> CircularProgressIndicator(modifier = Modifier.padding(padding))
             is SeriesDetailUiState.NotFound -> ErrorState(
-                message = "Cette série n'est plus dans la bibliothèque.",
+                message = LibraryStrings.seriesNotInLibrary(language),
                 modifier = Modifier.fillMaxSize().padding(padding),
             )
             is SeriesDetailUiState.Content -> SeriesDetailContent(
@@ -96,7 +97,7 @@ private fun SeriesDetailContent(
                 modifier = Modifier.fillMaxSize(),
             )
             state.chapters.isEmpty() && !state.isRefreshing -> EmptyState(
-                message = "Aucun chapitre disponible pour cette série.",
+                message = LibraryStrings.noChaptersAvailable(LocalAppLanguage.current),
                 modifier = Modifier.fillMaxSize(),
             )
             else -> {
@@ -126,17 +127,15 @@ private fun SeriesDetailContent(
 
 @Composable
 private fun MangaHeader(manga: Manga) {
+    val language = LocalAppLanguage.current
     Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-        Text(statusLabel(manga.status), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        Text(
+            LibraryStrings.statusLabel(language, manga.status),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
         manga.description?.takeIf { it.isNotBlank() }?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
         }
     }
-}
-
-private fun statusLabel(status: MangaStatus): String = when (status) {
-    MangaStatus.ONGOING -> "En cours"
-    MangaStatus.COMPLETED -> "Terminé"
-    MangaStatus.HIATUS -> "En pause"
-    MangaStatus.UNKNOWN -> "Statut inconnu"
 }

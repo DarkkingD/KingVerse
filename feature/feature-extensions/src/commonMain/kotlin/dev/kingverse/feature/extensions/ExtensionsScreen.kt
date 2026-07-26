@@ -29,6 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.kingverse.core.ui.theme.CoreUiStrings
+import dev.kingverse.core.ui.theme.LocalAppLanguage
 import dev.kingverse.domain.extension.CatalogEntry
 import dev.kingverse.domain.extension.Extension
 import dev.kingverse.domain.extension.ExtensionStatus
@@ -43,14 +45,15 @@ import dev.kingverse.domain.extension.ExtensionStatus
 @Composable
 fun ExtensionsScreen(viewModel: ExtensionsViewModel, modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
     val state by viewModel.state.collectAsState()
+    val language = LocalAppLanguage.current
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Extensions") },
+                title = { Text(ExtensionsStrings.title(language)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Retour")
+                        Icon(Icons.Filled.ArrowBack, contentDescription = CoreUiStrings.back(language))
                     }
                 },
                 actions = {
@@ -58,7 +61,7 @@ fun ExtensionsScreen(viewModel: ExtensionsViewModel, modifier: Modifier = Modifi
                     // ExtensionCatalogRepository.installFromFile) — distincte du bouton
                     // "Installer" par entrée du catalogue ci-dessous.
                     TextButton(onClick = { viewModel.onEvent(ExtensionsEvent.InstallFromFile) }) {
-                        Text("Depuis un fichier")
+                        Text(ExtensionsStrings.fromFile(language))
                     }
                 },
             )
@@ -82,16 +85,17 @@ private fun ExtensionsContent(
     onEvent: (ExtensionsEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val language = LocalAppLanguage.current
     LazyColumn(modifier = modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.installError != null) {
             item { InstallErrorBanner(message = state.installError, onDismiss = { onEvent(ExtensionsEvent.DismissInstallError) }) }
         }
         if (state.catalog.isNotEmpty()) {
-            item { Text("Catalogue", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 4.dp)) }
+            item { Text(ExtensionsStrings.catalog(language), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 4.dp)) }
             items(state.catalog, key = { "catalog-${it.id}" }) { entry ->
                 CatalogEntryCard(entry, onEvent)
             }
-            item { Text("Installées", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 4.dp)) }
+            item { Text(ExtensionsStrings.installed(language), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 4.dp)) }
         }
         items(state.extensions, key = { it.id }) { extension ->
             ExtensionCard(extension, onEvent)
@@ -101,6 +105,7 @@ private fun ExtensionsContent(
 
 @Composable
 private fun InstallErrorBanner(message: String, onDismiss: () -> Unit) {
+    val language = LocalAppLanguage.current
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -108,13 +113,14 @@ private fun InstallErrorBanner(message: String, onDismiss: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = onDismiss) { Text("OK") }
+            TextButton(onClick = onDismiss) { Text(ExtensionsStrings.ok(language)) }
         }
     }
 }
 
 @Composable
 private fun CatalogEntryCard(entry: CatalogEntry, onEvent: (ExtensionsEvent) -> Unit) {
+    val language = LocalAppLanguage.current
     Card(modifier = Modifier.fillMaxWidth().padding(4.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -123,22 +129,23 @@ private fun CatalogEntryCard(entry: CatalogEntry, onEvent: (ExtensionsEvent) -> 
         ) {
             Column {
                 Text(entry.name, style = MaterialTheme.typography.titleMedium)
-                Text("v${entry.version} · API ${entry.apiVersion}", style = MaterialTheme.typography.bodySmall)
+                Text(ExtensionsStrings.versionApi(language, entry.version, entry.apiVersion), style = MaterialTheme.typography.bodySmall)
                 Text(entry.description, style = MaterialTheme.typography.bodySmall)
                 if (entry.permissions.isNotEmpty()) {
                     Text(
-                        "Permissions : " + entry.permissions.joinToString { it.name },
+                        ExtensionsStrings.permissions(language, entry.permissions.joinToString { it.name }),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }
-            Button(onClick = { onEvent(ExtensionsEvent.InstallFromCatalog(entry.id)) }) { Text("Installer") }
+            Button(onClick = { onEvent(ExtensionsEvent.InstallFromCatalog(entry.id)) }) { Text(ExtensionsStrings.install(language)) }
         }
     }
 }
 
 @Composable
 private fun ExtensionCard(extension: Extension, onEvent: (ExtensionsEvent) -> Unit) {
+    val language = LocalAppLanguage.current
     Card(modifier = Modifier.fillMaxWidth().padding(4.dp)) {
         Row(
             // mergeDescendants : sans ceci, un lecteur d'écran annonce le Switch seul
@@ -153,12 +160,12 @@ private fun ExtensionCard(extension: Extension, onEvent: (ExtensionsEvent) -> Un
             Column {
                 Text(extension.name, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "v${extension.version} · API ${extension.apiVersion} · ${extension.status.label()}",
+                    ExtensionsStrings.versionApiStatus(language, extension.version, extension.apiVersion, extension.status),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 if (extension.permissions.isNotEmpty()) {
                     Text(
-                        "Permissions : " + extension.permissions.joinToString { it.name },
+                        ExtensionsStrings.permissions(language, extension.permissions.joinToString { it.name }),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -170,10 +177,4 @@ private fun ExtensionCard(extension: Extension, onEvent: (ExtensionsEvent) -> Un
             )
         }
     }
-}
-
-private fun ExtensionStatus.label(): String = when (this) {
-    ExtensionStatus.ACTIVE -> "Active"
-    ExtensionStatus.DISABLED -> "Désactivée"
-    ExtensionStatus.ERROR -> "Erreur"
 }

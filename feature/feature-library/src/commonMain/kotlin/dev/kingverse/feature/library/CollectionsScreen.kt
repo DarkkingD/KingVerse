@@ -28,6 +28,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.kingverse.core.ui.theme.CoreUiStrings
+import dev.kingverse.core.ui.theme.LocalAppLanguage
 import dev.kingverse.domain.library.Collection
 import dev.kingverse.domain.library.Manga
 
@@ -44,11 +46,12 @@ import dev.kingverse.domain.library.Manga
 @Composable
 fun CollectionsScreen(viewModel: CollectionsViewModel, modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
     val state by viewModel.state.collectAsState()
+    val language = LocalAppLanguage.current
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Collections") },
+                title = { Text(LibraryStrings.collections(language)) },
                 navigationIcon = {
                     IconButton(
                         onClick = {
@@ -59,7 +62,7 @@ fun CollectionsScreen(viewModel: CollectionsViewModel, modifier: Modifier = Modi
                             }
                         },
                     ) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Retour")
+                        Icon(Icons.Filled.ArrowBack, contentDescription = CoreUiStrings.back(language))
                     }
                 },
             )
@@ -67,7 +70,7 @@ fun CollectionsScreen(viewModel: CollectionsViewModel, modifier: Modifier = Modi
         modifier = modifier,
     ) { padding ->
         when (val current = state) {
-            is CollectionsUiState.Loading -> Text("Chargement…", modifier = Modifier.padding(padding))
+            is CollectionsUiState.Loading -> Text(LibraryStrings.loading(language), modifier = Modifier.padding(padding))
             is CollectionsUiState.ListView -> CollectionsListContent(
                 collections = current.collections,
                 onEvent = viewModel::onEvent,
@@ -90,13 +93,14 @@ private fun CollectionsListContent(
     modifier: Modifier = Modifier,
 ) {
     var newCollectionName by remember { mutableStateOf("") }
+    val language = LocalAppLanguage.current
 
     Column(modifier = modifier.padding(16.dp)) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             OutlinedTextField(
                 value = newCollectionName,
                 onValueChange = { newCollectionName = it },
-                label = { Text("Nouvelle collection") },
+                label = { Text(LibraryStrings.newCollection(language)) },
                 modifier = Modifier.weight(1f),
             )
             Button(
@@ -107,12 +111,12 @@ private fun CollectionsListContent(
                     }
                 },
                 modifier = Modifier.padding(start = 8.dp),
-            ) { Text("Créer") }
+            ) { Text(LibraryStrings.create(language)) }
         }
 
         if (collections.isEmpty()) {
             Text(
-                "Aucune collection pour le moment.",
+                LibraryStrings.noCollectionsYet(language),
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(top = 24.dp),
             )
@@ -144,16 +148,17 @@ private fun CollectionDetailContent(
     onEvent: (CollectionsEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val language = LocalAppLanguage.current
     Column(modifier = modifier.padding(16.dp)) {
         Text(collection.name, style = MaterialTheme.typography.headlineSmall)
 
         Button(
             onClick = { onEvent(CollectionsEvent.AddDemoMangaToCollection(collection.id)) },
             modifier = Modifier.padding(vertical = 12.dp),
-        ) { Text("Ajouter la série de démonstration") }
+        ) { Text(LibraryStrings.addDemoMangaToCollection(language)) }
 
         if (manga.isEmpty()) {
-            Text("Cette collection est vide.", style = MaterialTheme.typography.bodyMedium)
+            Text(LibraryStrings.collectionIsEmpty(language), style = MaterialTheme.typography.bodyMedium)
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(manga, key = { it.id }) { entry ->

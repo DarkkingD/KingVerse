@@ -16,7 +16,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import dev.kingverse.core.ui.navigation.Route
+import dev.kingverse.core.ui.theme.CoreUiStrings
 import dev.kingverse.core.ui.theme.KingVerseTheme
+import dev.kingverse.core.ui.theme.LocalAppLanguage
 import dev.kingverse.core.common.KvResult
 import dev.kingverse.data.extension.AndroidExtensionFilePickerBridge
 import dev.kingverse.data.reader.AndroidFilePickerBridge
@@ -117,7 +119,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeSettingsFlow = remember { koinGet<ObserveReadingSettingsUseCase>()() }
             val themeSettings by themeSettingsFlow.collectAsState(initial = ReadingSettings())
-            KingVerseTheme(useDarkTheme = themeSettings.themeMode == AppThemeMode.DARK, fontScale = themeSettings.fontScale) {
+            KingVerseTheme(
+                useDarkTheme = themeSettings.themeMode == AppThemeMode.DARK,
+                fontScale = themeSettings.fontScale,
+                appLanguage = themeSettings.appLanguage,
+            ) {
                 KingVerseNavHost()
             }
         }
@@ -154,10 +160,11 @@ private fun KingVerseNavHost() {
     BackHandler(enabled = route !is Route.Library) { route = Route.Library }
 
     importErrorMessage?.let { message ->
+        val language = LocalAppLanguage.current
         AlertDialog(
             onDismissRequest = { importErrorMessage = null },
-            confirmButton = { TextButton(onClick = { importErrorMessage = null }) { Text("OK") } },
-            title = { Text("Import impossible") },
+            confirmButton = { TextButton(onClick = { importErrorMessage = null }) { Text(CoreUiStrings.ok(language)) } },
+            title = { Text(CoreUiStrings.importFailedTitle(language)) },
             text = { Text(message) },
         )
     }

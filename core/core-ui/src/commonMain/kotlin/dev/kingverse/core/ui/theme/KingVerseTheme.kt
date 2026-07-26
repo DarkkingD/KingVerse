@@ -3,8 +3,19 @@ package dev.kingverse.core.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import dev.kingverse.core.common.AppLanguage
+
+/**
+ * Langue d'affichage courante (i18n, 01_PRD.md §5), lue par chaque écran `feature-*`
+ * pour choisir la bonne chaîne dans son objet `XxxStrings` — voir le KDoc de
+ * [dev.kingverse.core.common.Localized]. Fournie par [KingVerseTheme], jamais lue avant
+ * qu'il ne soit composé (valeur par défaut [AppLanguage.FR], cohérente avec le reste du
+ * thème qui est "dark/FR d'abord" par défaut).
+ */
+val LocalAppLanguage = compositionLocalOf { AppLanguage.FR }
 
 /**
  * Point d'entrée unique du thème KingVerse, partagé par toutes les `feature-*`
@@ -27,12 +38,14 @@ import androidx.compose.ui.unit.Density
 fun KingVerseTheme(
     useDarkTheme: Boolean = true,
     fontScale: Float = 1f,
+    appLanguage: AppLanguage = AppLanguage.FR,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = if (useDarkTheme) KingVerseDarkColorScheme else KingVerseLightColorScheme
     val baseDensity = LocalDensity.current
     CompositionLocalProvider(
         LocalDensity provides Density(density = baseDensity.density, fontScale = baseDensity.fontScale * fontScale),
+        LocalAppLanguage provides appLanguage,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
